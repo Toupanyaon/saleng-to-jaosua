@@ -1,0 +1,14 @@
+# Studio place files and Rojo lock files
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+
+# Generated
+sourcemap.json
+roblox.yml
+/Packages
+/ServerPackages
+
+# Local Claude settings
+.claude/settings.local.json

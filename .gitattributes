@@ -1,0 +1,4 @@
+# Keep LF everywhere so StyLua (line_endings = "Unix") passes on every machine.
+* text=auto eol=lf
+*.rbxm binary
+*.rbxl binary

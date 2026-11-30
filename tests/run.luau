@@ -1,0 +1,24 @@
+--!strict
+-- Runs every Lune test file. Usage: lune run tests/run
+
+local suites = {
+	"NumberFormatTest",
+	"MultipliersTest",
+	"WeightedTableTest",
+}
+
+local failed = 0
+for _, name in suites do
+	local ok, err = pcall(require, "./" .. name)
+	if ok then
+		print("PASS " .. name)
+	else
+		failed += 1
+		print("FAIL " .. name .. ": " .. tostring(err))
+	end
+end
+
+if failed > 0 then
+	error(string.format("%d test file(s) failed", failed))
+end
+print("All tests passed")

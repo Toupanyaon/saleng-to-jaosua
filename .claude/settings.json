@@ -1,0 +1,16 @@
+{
+	"hooks": {
+		"PostToolUse": [
+			{
+				"matcher": "Write|Edit",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "f=$(grep -oE '\"file_path\" *: *\"[^\"]*\"' | head -n1 | sed -E 's/^\"file_path\" *: *\"//; s/\"$//; s#\\\\\\\\#/#g'); case \"$f\" in *.luau) \"$USERPROFILE/.rokit/bin/stylua.exe\" \"$f\" 2>/dev/null || true;; esac",
+						"statusMessage": "Formatting Luau with StyLua"
+					}
+				]
+			}
+		]
+	}
+}
