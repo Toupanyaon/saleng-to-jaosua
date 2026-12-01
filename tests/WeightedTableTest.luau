@@ -41,6 +41,16 @@ for id, percent in odds do
 	)
 end
 
+-- Pity: a roll that reaches the limit can only give luck-scaled entries, and resets the counter.
+local alwaysCommon = function()
+	return 0 -- always lands on the first entry (bottle) unless pity filters it out
+end
+local entry, count = WeightedTable.rollWithPity(pile, alwaysCommon, 1, 10, 50)
+assert(entry.id == "bottle" and count == 11, "below the limit the counter should go up")
+entry, count = WeightedTable.rollWithPity(pile, alwaysCommon, 1, 49, 50)
+assert(entry.id == "goldNecklace", "at the limit pity must force a luck-scaled entry, got " .. entry.id)
+assert(count == 0, "pity counter should reset after a luck-scaled drop")
+
 -- Bad input fails loudly instead of silently giving loot.
 assert(not pcall(WeightedTable.pick, {}, rand), "empty table must error")
 assert(not pcall(WeightedTable.pick, pile, rand, 0.5), "luck below 1 must error")

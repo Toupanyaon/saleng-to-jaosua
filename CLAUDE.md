@@ -22,6 +22,12 @@ Thai-market tycoon/simulator: start as a ซาเล้ง (scrap collector), d
 | `tests/` | not synced | Lune tests for `src/shared` pure modules |
 
 Pure modules in `src/shared` must not call Roblox services, so Lune can test them in the terminal.
+They also must not `require` each other (Lune and Roblox resolve requires differently): pass what
+they need as arguments.
+
+- `src/server/Net.luau` creates every RemoteEvent; add new remotes there.
+- Game rules, numbers, map tags and what v0.1 contains: `docs/GAME_DESIGN.md`. Tune numbers in
+  `src/shared/Config/`, then check `lune run tests/run` (BalanceTest prints the economy).
 
 ## Non-negotiable rules
 

@@ -5,6 +5,10 @@ local suites = {
 	"NumberFormatTest",
 	"MultipliersTest",
 	"WeightedTableTest",
+	"ConfigTest",
+	"CargoLogicTest",
+	"StealRulesTest",
+	"BalanceTest",
 }
 
 local failed = 0

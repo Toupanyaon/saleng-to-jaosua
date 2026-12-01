@@ -1,0 +1,55 @@
+--!strict
+local StealRules = require("../src/shared/Steal/StealRules")
+
+local function facts(overrides: { [string]: any }): StealRules.Facts
+	local base: { [string]: any } = {
+		now = 1000,
+		sameUser = false,
+		distance = 5,
+		thiefLastSteal = nil,
+		victimProtectedUntil = nil,
+		thiefPlaySeconds = 3600,
+		victimPlaySeconds = 3600,
+		thiefInSafeZone = false,
+		victimInSafeZone = false,
+		victimCargoCount = 5,
+		thiefFreeSpace = 5,
+	}
+	for key, value in overrides do
+		base[key] = value
+	end
+	return (base :: any) :: StealRules.Facts
+end
+
+local function expectAllowed(f: StealRules.Facts, label: string)
+	local ok, reason = StealRules.check(f)
+	assert(ok, label .. " should be allowed, got: " .. tostring(reason))
+end
+
+local function expectBlocked(f: StealRules.Facts, label: string)
+	local ok, reason = StealRules.check(f)
+	assert(not ok, label .. " should be blocked")
+	assert(type(reason) == "string" and #reason > 0, label .. " needs a reason for the toast")
+end
+
+expectAllowed(facts({}), "normal steal")
+expectBlocked(facts({ sameUser = true }), "stealing from yourself")
+expectBlocked(facts({ distance = StealRules.RANGE + 5 }), "too far")
+expectBlocked(facts({ thiefPlaySeconds = 30 }), "new thief")
+expectBlocked(facts({ victimPlaySeconds = 30 }), "new victim")
+expectBlocked(facts({ thiefInSafeZone = true }), "thief in safe zone")
+expectBlocked(facts({ victimInSafeZone = true }), "victim in safe zone")
+expectBlocked(facts({ thiefLastSteal = 995 }), "thief on cooldown")
+expectAllowed(facts({ thiefLastSteal = 1000 - StealRules.THIEF_COOLDOWN }), "cooldown just finished")
+expectBlocked(facts({ victimProtectedUntil = 1010 }), "victim protected")
+expectAllowed(facts({ victimProtectedUntil = 1000 }), "protection just ended")
+expectBlocked(facts({ victimCargoCount = 0 }), "victim cargo empty")
+expectBlocked(facts({ thiefFreeSpace = 0 }), "thief cargo full")
+
+local _, cooldownReason = StealRules.check(facts({ thiefLastSteal = 995 }))
+assert(
+	cooldownReason == "รออีก 15 วินาที",
+	"cooldown reason should count down, got " .. tostring(cooldownReason)
+)
+
+return nil

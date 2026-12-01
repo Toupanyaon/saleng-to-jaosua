@@ -1,0 +1,62 @@
+--!strict
+-- When one player may steal from another. The server gathers the facts and calls check();
+-- the answer and its Thai reason go straight to the thief as a toast.
+-- Pure module (no Roblox APIs) so Lune can test every rule.
+
+export type Facts = {
+	now: number,
+	sameUser: boolean,
+	distance: number,
+	thiefLastSteal: number?, -- os.clock() of the thief's last successful steal
+	victimProtectedUntil: number?, -- os.clock() until which the victim can't be robbed
+	thiefPlaySeconds: number,
+	victimPlaySeconds: number,
+	thiefInSafeZone: boolean,
+	victimInSafeZone: boolean,
+	victimCargoCount: number,
+	thiefFreeSpace: number,
+}
+
+local StealRules = {
+	RANGE = 10, -- studs
+	HOLD_DURATION = 1.5, -- seconds the prompt must be held
+	THIEF_COOLDOWN = 20, -- seconds between a thief's steals
+	VICTIM_PROTECTION = 30, -- seconds a robbed player is immune
+	NEWBIE_SECONDS = 600, -- total play time before a player can steal or be robbed
+}
+
+-- Returns (true, nil) when the steal may happen, otherwise (false, reason in Thai).
+function StealRules.check(f: Facts): (boolean, string?)
+	if f.sameUser then
+		return false, "ขโมยของตัวเองไม่ได้"
+	end
+	if f.distance > StealRules.RANGE + 2 then -- +2 tolerates movement during the hold
+		return false, "อยู่ไกลเกินไป"
+	end
+	if f.thiefPlaySeconds < StealRules.NEWBIE_SECONDS then
+		return false,
+			"ต้องเล่นครบ 10 นาทีก่อนถึงจะขโมยได้"
+	end
+	if f.victimPlaySeconds < StealRules.NEWBIE_SECONDS then
+		return false, "ผู้เล่นใหม่ยังโดนขโมยไม่ได้"
+	end
+	if f.thiefInSafeZone or f.victimInSafeZone then
+		return false, "ห้ามขโมยในโซนปลอดภัย"
+	end
+	if f.thiefLastSteal and f.now - f.thiefLastSteal < StealRules.THIEF_COOLDOWN then
+		local waitFor = math.ceil(StealRules.THIEF_COOLDOWN - (f.now - f.thiefLastSteal))
+		return false, string.format("รออีก %d วินาที", waitFor)
+	end
+	if f.victimProtectedUntil and f.now < f.victimProtectedUntil then
+		return false, "คนนี้เพิ่งโดนขโมยไป รอสักพัก"
+	end
+	if f.victimCargoCount <= 0 then
+		return false, "กระสอบเขาว่างเปล่า"
+	end
+	if f.thiefFreeSpace <= 0 then
+		return false, "กระสอบคุณเต็มแล้ว"
+	end
+	return true, nil
+end
+
+return StealRules

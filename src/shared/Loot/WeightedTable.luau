@@ -48,6 +48,35 @@ function WeightedTable.pick(entries: { Entry }, rand: () -> number, luck: number
 	return entries[#entries] -- float rounding can leave roll at ~0 after the last entry
 end
 
+-- Roll with a pity counter. `pityCount` is how many rolls in a row gave no luckScaled entry.
+-- When this roll would be number `pityLimit`, only luckScaled entries can come out.
+-- Returns the entry and the new counter (0 after any luckScaled drop).
+function WeightedTable.rollWithPity(
+	entries: { Entry },
+	rand: () -> number,
+	luck: number?,
+	pityCount: number,
+	pityLimit: number
+): (Entry, number)
+	local count = pityCount + 1
+	local entry
+	if count >= pityLimit then
+		local rarePool = {}
+		for _, candidate in entries do
+			if candidate.luckScaled then
+				table.insert(rarePool, candidate)
+			end
+		end
+		entry = WeightedTable.pick(if #rarePool > 0 then rarePool else entries, rand, luck)
+	else
+		entry = WeightedTable.pick(entries, rand, luck)
+	end
+	if entry.luckScaled then
+		count = 0
+	end
+	return entry, count
+end
+
 -- Percent chance per entry id, for the odds panel that paid random items must show.
 function WeightedTable.odds(entries: { Entry }, luck: number?): { [string]: number }
 	local l = checkLuck(luck)
