@@ -109,21 +109,89 @@ function Window.clearTiles(grid: Instance)
 	end
 end
 
--- A side panel (darker red) whose `content` frame can be cleared without losing the styling.
-function Window.sidePanel(parent: Instance, size: UDim2, position: UDim2): Frame
+-- A side panel (darker red) with a scrolling `content` list. Children stack top to bottom in
+-- the order they are added (Window.line / Window.iconLine), so nothing is placed by fixed
+-- pixel positions and a short window just scrolls instead of overflowing.
+function Window.sidePanel(parent: Instance, size: UDim2, position: UDim2): ScrollingFrame
 	local panel = Instance.new("Frame")
 	panel.Size = size
 	panel.Position = position
 	panel.Parent = parent
 	Theme.panel(panel, Theme.redDark)
 
-	local content = Instance.new("Frame")
+	local content = Instance.new("ScrollingFrame")
 	content.Name = "Content"
 	content.BackgroundTransparency = 1
-	content.Size = UDim2.new(1, -20, 1, -20)
-	content.Position = UDim2.fromOffset(10, 10)
+	content.BorderSizePixel = 0
+	content.Size = UDim2.new(1, -16, 1, -16)
+	content.Position = UDim2.fromOffset(8, 8)
+	content.ScrollBarThickness = 4
+	content.ScrollBarImageColor3 = Theme.gold
+	content.CanvasSize = UDim2.new()
+	content.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	content.Parent = panel
+
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 4)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.Parent = content
 	return content
+end
+
+-- Removes everything added to a side panel, keeping its layout.
+function Window.clearContent(content: Instance)
+	for _, child in content:GetChildren() do
+		if not child:IsA("UIListLayout") then
+			child:Destroy()
+		end
+	end
+end
+
+local function nextOrder(content: Instance): number
+	local count = 0
+	for _, child in content:GetChildren() do
+		if child:IsA("GuiObject") then
+			count += 1
+		end
+	end
+	return count + 1
+end
+
+export type LineOptions = {
+	color: Color3?,
+	size: number?, -- text size in pixels (default 18)
+	bold: boolean?, -- default true
+	align: Enum.TextXAlignment?, -- default Center
+}
+
+-- One line (or wrapped paragraph) of text at the bottom of a side panel.
+function Window.line(content: Instance, text: string, options: LineOptions?): TextLabel
+	local opts: LineOptions = options or {}
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.new(1, -8, 0, 0)
+	label.AutomaticSize = Enum.AutomaticSize.Y
+	label.TextWrapped = true
+	label.TextScaled = false
+	label.TextSize = opts.size or 18
+	label.Font = if opts.bold == false then Theme.fontLight else Theme.font
+	label.TextColor3 = opts.color or Theme.white
+	label.TextXAlignment = opts.align or Enum.TextXAlignment.Center
+	label.Text = text
+	label.LayoutOrder = nextOrder(content)
+	label.Parent = content
+	return label
+end
+
+-- A square slot for a big icon at the bottom of a side panel; draw the icon into the returned frame.
+function Window.iconLine(content: Instance, pixels: number): Frame
+	local holder = Instance.new("Frame")
+	holder.BackgroundTransparency = 1
+	holder.Size = UDim2.fromOffset(pixels, pixels)
+	holder.LayoutOrder = nextOrder(content)
+	holder.Parent = content
+	return holder
 end
 
 return Window

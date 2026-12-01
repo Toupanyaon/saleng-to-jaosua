@@ -27,7 +27,7 @@ local CollectionController = {}
 
 local window: Window.Window
 local list: ScrollingFrame
-local detail: Frame
+local detail: ScrollingFrame
 local selectedId: string? = nil
 
 local function foundSet(): { [string]: boolean }
@@ -59,76 +59,53 @@ local function sourcesOf(itemId: string): string
 end
 
 local function showDetail(found: { [string]: boolean })
-	detail:ClearAllChildren()
+	Window.clearContent(detail)
 	local item = selectedId and Items.byId[selectedId]
 	if not item then
-		Theme.label({
-			Size = UDim2.new(1, 0, 0, 50),
-			Position = UDim2.fromOffset(0, 10),
-			Text = "แตะที่ของเพื่อดูรายละเอียด",
-			TextColor3 = Theme.muted,
-			TextXAlignment = Enum.TextXAlignment.Center,
-			TextWrapped = true,
-		}, detail)
+		Window.line(
+			detail,
+			"แตะที่ของเพื่อดูรายละเอียด",
+			{ color = Theme.muted }
+		)
 		return
 	end
 
 	local isFound = found[item.id] == true
 	local color = ItemTile.rarityColor(item.rarity)
+	local iconSlot = Window.iconLine(detail, 72)
 	if isFound then
-		ItemTile.icon(item, detail, UDim2.fromOffset(90, 90), UDim2.new(0.5, -45, 0, 0))
+		ItemTile.icon(item, iconSlot, UDim2.fromScale(1, 1), UDim2.new())
 	else
 		Theme.label({
-			Size = UDim2.fromOffset(90, 90),
-			Position = UDim2.new(0.5, -45, 0, 0),
+			Size = UDim2.fromScale(1, 1),
 			Text = "?",
 			TextColor3 = Theme.redDeep,
 			TextXAlignment = Enum.TextXAlignment.Center,
-		}, detail)
+		}, iconSlot)
 	end
-	Theme.label({
-		Size = UDim2.new(1, 0, 0, 30),
-		Position = UDim2.fromOffset(0, 96),
-		Text = if isFound then item.name else "ยังไม่เคยเจอ",
-		TextColor3 = if isFound then color else Theme.muted,
-		TextXAlignment = Enum.TextXAlignment.Center,
-	}, detail)
-	Theme.label({
-		Size = UDim2.new(1, 0, 0, 22),
-		Position = UDim2.fromOffset(0, 128),
-		Text = "ระดับ " .. Items.RARITY_NAME[item.rarity],
-		TextColor3 = color,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Font = Theme.fontLight,
-	}, detail)
+	Window.line(detail, if isFound then item.name else "ยังไม่เคยเจอ", {
+		color = if isFound then color else Theme.muted,
+		size = 22,
+	})
+	Window.line(
+		detail,
+		"ระดับ " .. Items.RARITY_NAME[item.rarity],
+		{ color = color, size = 16, bold = false }
+	)
 	if isFound and item.value > 0 then
-		Theme.label({
-			Size = UDim2.new(1, 0, 0, 22),
-			Position = UDim2.fromOffset(0, 160),
-			Text = "ราคาพื้นฐาน ฿" .. NumberFormat.short(item.value),
-			TextColor3 = Theme.goldLight,
-			Font = Theme.fontLight,
-		}, detail)
+		Window.line(
+			detail,
+			"ราคาพื้นฐาน ฿" .. NumberFormat.short(item.value),
+			{ color = Theme.goldLight, size = 16, bold = false }
+		)
 	end
-	Theme.label({
-		Size = UDim2.new(1, 0, 0, 22),
-		Position = UDim2.fromOffset(0, 190),
-		Text = if isFound then "หาได้จาก" else "เบาะแส: หาได้จาก",
-		TextColor3 = Theme.gold,
-	}, detail)
-	Theme.label({
-		Size = UDim2.new(1, 0, 0, 70),
-		Position = UDim2.fromOffset(0, 214),
-		Text = sourcesOf(item.id),
-		TextColor3 = Theme.white,
-		TextWrapped = true,
-		TextYAlignment = Enum.TextYAlignment.Top,
-		TextScaled = false,
-		TextSize = 18,
-		Font = Theme.fontLight,
-	}, detail)
+	Window.line(
+		detail,
+		if isFound then "หาได้จาก" else "เบาะแส: หาได้จาก",
+		{ color = Theme.gold, size = 17 }
+	)
+	Window.line(detail, sourcesOf(item.id), { size = 16, bold = false })
 end
-
 local function refresh()
 	if not window.frame.Visible then
 		return

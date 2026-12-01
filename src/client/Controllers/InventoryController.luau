@@ -20,13 +20,12 @@ local Window = require(UI:WaitForChild("Window"))
 local player = Players.LocalPlayer
 
 local FONT = Theme.font
-local FONT_LIGHT = Theme.fontLight
 
 local InventoryController = {}
 
 local window: Window.Window
 local grid: ScrollingFrame
-local detail: Frame
+local detail: ScrollingFrame
 local emptyLabel: TextLabel
 local selectedId: string? = nil
 
@@ -50,75 +49,63 @@ local function text(props: { [string]: any }, parent: Instance): TextLabel
 end
 
 local function showDetail(itemId: string?, count: number)
-	detail:ClearAllChildren()
+	Window.clearContent(detail)
 	local item = itemId and Items.byId[itemId]
 	if not item then
-		text({
-			Size = UDim2.new(1, 0, 0, 50),
-			Position = UDim2.fromOffset(0, 10),
-			Text = "แตะที่ของเพื่อดูรายละเอียด",
-			TextColor3 = Theme.muted,
-			TextXAlignment = Enum.TextXAlignment.Center,
-			TextWrapped = true,
-		}, detail)
+		Window.line(
+			detail,
+			"แตะที่ของเพื่อดูรายละเอียด",
+			{ color = Theme.muted }
+		)
 		return
 	end
 
 	local color = ItemTile.rarityColor(item.rarity)
-	ItemTile.icon(item, detail, UDim2.fromOffset(90, 90), UDim2.new(0.5, -45, 0, 0))
-	text({
-		Size = UDim2.new(1, 0, 0, 30),
-		Position = UDim2.fromOffset(0, 96),
-		Text = item.name,
-		TextColor3 = color,
-		TextXAlignment = Enum.TextXAlignment.Center,
-	}, detail)
-	text({
-		Size = UDim2.new(1, 0, 0, 22),
-		Position = UDim2.fromOffset(0, 126),
-		Text = string.format("%s  ·  มี %d ชิ้น", Items.RARITY_NAME[item.rarity], count),
-		TextColor3 = color,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Font = FONT_LIGHT,
-	}, detail)
-	text({
-		Size = UDim2.new(1, 0, 0, 22),
-		Position = UDim2.fromOffset(0, 160),
-		Text = "ร้านที่รับซื้อ (ราคาต่อชิ้น)",
-		TextColor3 = Theme.muted,
-	}, detail)
+	ItemTile.icon(item, Window.iconLine(detail, 72), UDim2.fromScale(1, 1), UDim2.new())
+	Window.line(detail, item.name, { color = color, size = 22 })
+	Window.line(
+		detail,
+		string.format("%s  ·  มี %d ชิ้น", Items.RARITY_NAME[item.rarity], count),
+		{ color = color, size = 16, bold = false }
+	)
+	Window.line(
+		detail,
+		"ร้านที่รับซื้อ (ราคาต่อชิ้น)",
+		{ color = Theme.gold, size = 17 }
+	)
 
 	local bestId = Buyers.bestFor(item.id)
-	local y = 186
+	local anyBuyer = false
 	for _, buyerId in Buyers.order do
 		local factor = Buyers.factor(buyerId, item.id)
 		if factor then
+			anyBuyer = true
 			local isBest = buyerId == bestId
-			text({
-				Size = UDim2.new(1, 0, 0, 22),
-				Position = UDim2.fromOffset(0, y),
-				Text = string.format(
+			Window.line(
+				detail,
+				string.format(
 					"%s %s  ฿%s",
 					if isBest then "⭐" else "•",
 					Buyers.byId[buyerId].name,
 					NumberFormat.short(math.floor(item.value * factor))
 				),
-				TextColor3 = if isBest then Theme.goldLight else Theme.white,
-				Font = if isBest then FONT else FONT_LIGHT,
-			}, detail)
-			y += 26
+				{
+					color = if isBest then Theme.goldLight else Theme.white,
+					size = 16,
+					bold = isBest,
+					align = Enum.TextXAlignment.Left,
+				}
+			)
 		end
 	end
-	if y == 186 then
-		text({
-			Size = UDim2.new(1, 0, 0, 22),
-			Position = UDim2.fromOffset(0, y),
-			Text = "ยังไม่มีร้านรับซื้อ",
-			TextColor3 = Theme.danger,
-		}, detail)
+	if not anyBuyer then
+		Window.line(
+			detail,
+			"ยังไม่มีร้านรับซื้อ",
+			{ color = Theme.danger, size = 16 }
+		)
 	end
 end
-
 local function refresh()
 	if not window.frame.Visible then
 		return
