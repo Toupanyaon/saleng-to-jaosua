@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Items = require(Shared:WaitForChild("Config"):WaitForChild("Items"))
 local NumberFormat = require(Shared:WaitForChild("Economy"):WaitForChild("NumberFormat"))
 local Upgrades = require(Shared:WaitForChild("Config"):WaitForChild("Upgrades"))
+local Theme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Theme"))
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local BuyUpgrade = Remotes:WaitForChild("BuyUpgrade") :: RemoteEvent
@@ -17,10 +18,10 @@ local Notify = Remotes:WaitForChild("Notify") :: RemoteEvent
 
 local player = Players.LocalPlayer
 
-local FONT = Enum.Font.BuilderSansBold
+local FONT = Theme.font
 local TOAST_SECONDS = 3
 local MAX_TOASTS = 5
-local DANGER_COLOR = Color3.fromRGB(255, 80, 80)
+local DANGER_COLOR = Theme.danger
 
 local HudController = {}
 
@@ -54,7 +55,7 @@ local function colorFor(kind: string?): Color3
 	if rgb then
 		return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
 	end
-	return Color3.fromRGB(255, 255, 255)
+	return Theme.white
 end
 
 function HudController.Toast(text: string, kind: string?)
@@ -76,14 +77,15 @@ function HudController.Toast(text: string, kind: string?)
 
 	local label = make("TextLabel", {
 		Size = UDim2.new(1, 0, 0, 34),
-		BackgroundColor3 = Color3.fromRGB(20, 20, 25),
-		BackgroundTransparency = 0.25,
+		BackgroundColor3 = Theme.redDeep,
+		BackgroundTransparency = 0.1,
 		TextColor3 = colorFor(kind),
 		Font = FONT,
 		TextScaled = true,
 		Text = text,
 	}, toastHolder) :: TextLabel
 	corner(label)
+	Theme.goldBorder(label, 1.5)
 	make("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, label)
 
 	task.delay(TOAST_SECONDS, function()
@@ -105,12 +107,12 @@ local function setRow(textLabel: TextLabel, button: TextButton, title: string, c
 		button.Text = "฿" .. NumberFormat.short(nextTier.price)
 		local cash = player:GetAttribute("Cash")
 		local affordable = type(cash) == "number" and cash >= nextTier.price
-		button.BackgroundColor3 = if affordable then Color3.fromRGB(60, 170, 90) else Color3.fromRGB(90, 90, 90)
+		Theme.paintButton(button, if affordable then "success" else "disabled")
 		button.Active = true
 	else
 		textLabel.Text = string.format("%s: %s (สูงสุดแล้ว)", title, currentName)
 		button.Text = "MAX"
-		button.BackgroundColor3 = Color3.fromRGB(90, 90, 90)
+		Theme.paintButton(button, "disabled")
 		button.Active = false
 	end
 end
@@ -126,7 +128,7 @@ local function refresh()
 		if type(capacity) == "number" then capacity else 0
 	)
 	local full = type(cargoCount) == "number" and type(capacity) == "number" and cargoCount >= capacity
-	cargoLabel.TextColor3 = if full then DANGER_COLOR else Color3.fromRGB(255, 255, 255)
+	cargoLabel.TextColor3 = if full then DANGER_COLOR else Theme.white
 
 	local vehicleId = player:GetAttribute("VehicleId")
 	local toolId = player:GetAttribute("ToolId")
@@ -145,7 +147,7 @@ local function buildUpgradeRow(order: number): (TextLabel, TextButton)
 	local text = make("TextLabel", {
 		Size = UDim2.fromScale(0.68, 1),
 		BackgroundTransparency = 1,
-		TextColor3 = Color3.fromRGB(255, 255, 255),
+		TextColor3 = Theme.white,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Font = FONT,
 		TextScaled = true,
@@ -153,7 +155,7 @@ local function buildUpgradeRow(order: number): (TextLabel, TextButton)
 	local button = make("TextButton", {
 		Size = UDim2.fromScale(0.3, 1),
 		Position = UDim2.fromScale(0.7, 0),
-		TextColor3 = Color3.fromRGB(255, 255, 255),
+		TextColor3 = Theme.white,
 		Font = FONT,
 		TextScaled = true,
 	}, row) :: TextButton
@@ -171,15 +173,13 @@ function HudController:Init()
 	local stats = make("Frame", {
 		Size = UDim2.fromOffset(220, 84),
 		Position = UDim2.fromOffset(12, 12),
-		BackgroundColor3 = Color3.fromRGB(20, 20, 25),
-		BackgroundTransparency = 0.3,
 	}, gui) :: Frame
-	corner(stats)
+	Theme.panel(stats)
 	make("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingTop = UDim.new(0, 6) }, stats)
 	cashLabel = make("TextLabel", {
 		Size = UDim2.new(1, -10, 0, 40),
 		BackgroundTransparency = 1,
-		TextColor3 = Color3.fromRGB(255, 220, 80),
+		TextColor3 = Theme.goldLight,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Font = FONT,
 		TextScaled = true,
@@ -203,22 +203,20 @@ function HudController:Init()
 	local toggle = make("TextButton", {
 		Size = UDim2.fromOffset(140, 46),
 		Position = UDim2.new(0, 12, 1, -58),
-		BackgroundColor3 = Color3.fromRGB(230, 140, 40),
-		TextColor3 = Color3.fromRGB(255, 255, 255),
 		Font = FONT,
 		TextScaled = true,
-		Text = "อัปเกรด",
+		Text = "⬆️ อัปเกรด",
 	}, gui) :: TextButton
 	corner(toggle)
+	Theme.paintButton(toggle, "gold")
+	Theme.goldBorder(toggle, 2).Color = Theme.redDeep
 
 	panel = make("Frame", {
 		Size = UDim2.fromOffset(380, 120),
 		Position = UDim2.new(0, 12, 1, -190),
-		BackgroundColor3 = Color3.fromRGB(20, 20, 25),
-		BackgroundTransparency = 0.15,
 		Visible = false,
 	}, gui) :: Frame
-	corner(panel)
+	Theme.panel(panel)
 	make("UIPadding", {
 		PaddingLeft = UDim.new(0, 10),
 		PaddingRight = UDim.new(0, 10),

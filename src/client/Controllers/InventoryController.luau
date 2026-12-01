@@ -14,12 +14,13 @@ local NumberFormat = require(Shared:WaitForChild("Economy"):WaitForChild("Number
 
 local UI = script.Parent.Parent:WaitForChild("UI")
 local ItemTile = require(UI:WaitForChild("ItemTile"))
+local Theme = require(UI:WaitForChild("Theme"))
 local Window = require(UI:WaitForChild("Window"))
 
 local player = Players.LocalPlayer
 
-local FONT = Enum.Font.BuilderSansBold
-local FONT_LIGHT = Enum.Font.BuilderSans
+local FONT = Theme.font
+local FONT_LIGHT = Theme.fontLight
 
 local InventoryController = {}
 
@@ -39,7 +40,7 @@ local function text(props: { [string]: any }, parent: Instance): TextLabel
 	l.BackgroundTransparency = 1
 	l.Font = FONT
 	l.TextScaled = true
-	l.TextColor3 = Color3.fromRGB(255, 255, 255)
+	l.TextColor3 = Theme.white
 	l.TextXAlignment = Enum.TextXAlignment.Left
 	for key, value in props do
 		(l :: any)[key] = value
@@ -56,7 +57,7 @@ local function showDetail(itemId: string?, count: number)
 			Size = UDim2.new(1, 0, 0, 50),
 			Position = UDim2.fromOffset(0, 10),
 			Text = "แตะที่ของเพื่อดูรายละเอียด",
-			TextColor3 = Color3.fromRGB(170, 170, 170),
+			TextColor3 = Theme.muted,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			TextWrapped = true,
 		}, detail)
@@ -84,7 +85,7 @@ local function showDetail(itemId: string?, count: number)
 		Size = UDim2.new(1, 0, 0, 22),
 		Position = UDim2.fromOffset(0, 160),
 		Text = "ร้านที่รับซื้อ (ราคาต่อชิ้น)",
-		TextColor3 = Color3.fromRGB(200, 200, 200),
+		TextColor3 = Theme.muted,
 	}, detail)
 
 	local bestId = Buyers.bestFor(item.id)
@@ -102,7 +103,7 @@ local function showDetail(itemId: string?, count: number)
 					Buyers.byId[buyerId].name,
 					NumberFormat.short(math.floor(item.value * factor))
 				),
-				TextColor3 = if isBest then Color3.fromRGB(255, 220, 100) else Color3.fromRGB(230, 230, 230),
+				TextColor3 = if isBest then Theme.goldLight else Theme.white,
 				Font = if isBest then FONT else FONT_LIGHT,
 			}, detail)
 			y += 26
@@ -113,7 +114,7 @@ local function showDetail(itemId: string?, count: number)
 			Size = UDim2.new(1, 0, 0, 22),
 			Position = UDim2.fromOffset(0, y),
 			Text = "ยังไม่มีร้านรับซื้อ",
-			TextColor3 = Color3.fromRGB(255, 110, 110),
+			TextColor3 = Theme.danger,
 		}, detail)
 	end
 end
@@ -153,7 +154,7 @@ local function refresh()
 end
 
 function InventoryController.Open()
-	window.frame.Visible = true
+	Window.open(window)
 	refresh()
 end
 
@@ -170,8 +171,6 @@ function InventoryController:Init()
 	local toggle = Instance.new("TextButton")
 	toggle.Size = UDim2.fromOffset(140, 46)
 	toggle.Position = UDim2.new(0, 164, 1, -58)
-	toggle.BackgroundColor3 = Color3.fromRGB(70, 110, 200)
-	toggle.TextColor3 = Color3.fromRGB(255, 255, 255)
 	toggle.Font = FONT
 	toggle.TextScaled = true
 	toggle.Text = "🎒 กระสอบ"
@@ -179,31 +178,20 @@ function InventoryController:Init()
 	local toggleCorner = Instance.new("UICorner")
 	toggleCorner.CornerRadius = UDim.new(0, 10)
 	toggleCorner.Parent = toggle
+	Theme.paintButton(toggle, "gold")
+	Theme.goldBorder(toggle, 2).Color = Theme.redDeep
 
 	window = Window.create(gui, "🎒 กระสอบ")
 	grid = Window.grid(window.body, UDim2.fromScale(0.62, 1), UDim2.new())
 
-	local detailPanel = Instance.new("Frame")
-	detailPanel.BackgroundColor3 = Color3.fromRGB(30, 30, 37)
-	detailPanel.Size = UDim2.fromScale(0.36, 1)
-	detailPanel.Position = UDim2.fromScale(0.64, 0)
-	detailPanel.Parent = window.body
-	local detailCorner = Instance.new("UICorner")
-	detailCorner.CornerRadius = UDim.new(0, 10)
-	detailCorner.Parent = detailPanel
-
-	-- showDetail clears this inner frame, so the panel keeps its corner.
-	detail = Instance.new("Frame")
-	detail.BackgroundTransparency = 1
-	detail.Size = UDim2.new(1, -20, 1, -20)
-	detail.Position = UDim2.fromOffset(10, 10)
-	detail.Parent = detailPanel
+	-- Window.sidePanel returns an inner frame that showDetail can clear without losing the styling.
+	detail = Window.sidePanel(window.body, UDim2.fromScale(0.36, 1), UDim2.fromScale(0.64, 0))
 
 	emptyLabel = text({
 		Size = UDim2.new(0.62, 0, 0, 30),
 		Position = UDim2.fromOffset(0, 20),
 		Text = "กระสอบว่างเปล่า ไปคุ้ยกองขยะกัน!",
-		TextColor3 = Color3.fromRGB(180, 180, 180),
+		TextColor3 = Theme.muted,
 		TextXAlignment = Enum.TextXAlignment.Center,
 	}, window.body)
 

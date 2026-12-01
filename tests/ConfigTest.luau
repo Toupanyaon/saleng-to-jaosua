@@ -31,6 +31,14 @@ for itemId, item in Items.byId do
 	assert(type(item.icon) == "string" and #item.icon > 0, itemId .. ": needs an icon")
 end
 
+for itemId, assetId in Items.IMAGE_IDS do
+	assert(Items.byId[itemId], "IMAGE_IDS has unknown item " .. itemId)
+	assert(
+		assetId == "" or string.match(assetId, "^%d+$") or string.match(assetId, "^rbxassetid://%d+$"),
+		itemId .. ": image id should be digits or rbxassetid://digits, got " .. assetId
+	)
+end
+
 for pileType, pile in LootTables.piles do
 	checkEntries("pile " .. pileType, pile.entries)
 	assert(pile.maxCharges > 0, pileType .. ": maxCharges must be > 0")

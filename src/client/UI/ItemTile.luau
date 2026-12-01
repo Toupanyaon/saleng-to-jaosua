@@ -6,16 +6,18 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Items = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Items"))
+local Theme = require(script.Parent:WaitForChild("Theme"))
 
-local FONT = Enum.Font.BuilderSansBold
-local FONT_LIGHT = Enum.Font.BuilderSans
+local FONT = Theme.font
+local FONT_LIGHT = Theme.fontLight
 
 export type Options = {
-	count: number,
+	count: number?, -- nil hides the badge (collection book)
 	footer: string?,
 	dimmed: boolean?, -- e.g. the shop refuses this item
 	selected: boolean?,
 	order: number?,
+	hidden: boolean?, -- not found yet: dark silhouette, "???" instead of the name
 }
 
 local ItemTile = {}
@@ -77,58 +79,69 @@ function ItemTile.create(item: Items.ItemDef, options: Options, parent: Instance
 	tile.Name = item.id
 	tile.Text = ""
 	tile.AutoButtonColor = true
-	tile.BackgroundColor3 = if options.selected then Color3.fromRGB(60, 60, 75) else Color3.fromRGB(35, 35, 42)
+	tile.BackgroundColor3 = if options.selected then Theme.redDeep else Theme.redDark
 	tile.LayoutOrder = options.order or 0
 	tile.Parent = parent
-
-	local cornerRadius = Instance.new("UICorner")
-	cornerRadius.CornerRadius = UDim.new(0, 10)
-	cornerRadius.Parent = tile
+	Theme.corner(tile, 10)
 
 	local stroke = Instance.new("UIStroke")
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Color = if options.selected then Color3.fromRGB(255, 255, 255) else color
+	stroke.Color = if options.selected then Theme.goldLight else color
 	stroke.Thickness = if options.selected then 3 else 2
 	stroke.Parent = tile
 
+	if options.hidden then
+		Theme.label({
+			Size = UDim2.fromScale(0.62, 0.48),
+			Position = UDim2.fromScale(0.19, 0.06),
+			Text = "?",
+			TextColor3 = Theme.redDeep,
+			TextXAlignment = Enum.TextXAlignment.Center,
+		}, tile)
+		Theme.label({
+			Size = UDim2.fromScale(0.92, 0.2),
+			Position = UDim2.fromScale(0.04, 0.6),
+			Text = "???",
+			TextColor3 = Theme.muted,
+			TextXAlignment = Enum.TextXAlignment.Center,
+		}, tile)
+		stroke.Transparency = 0.5
+		return tile
+	end
+
 	local icon = ItemTile.icon(item, tile, UDim2.fromScale(0.62, 0.48), UDim2.fromScale(0.19, 0.06))
 
-	local count = Instance.new("TextLabel")
-	count.BackgroundTransparency = 1
-	count.Size = UDim2.fromScale(0.42, 0.2)
-	count.Position = UDim2.fromScale(0.55, 0.02)
-	count.Font = FONT
-	count.TextScaled = true
-	count.TextXAlignment = Enum.TextXAlignment.Right
-	count.TextColor3 = Color3.fromRGB(255, 255, 255)
-	count.TextStrokeTransparency = 0.4
-	count.Text = "x" .. options.count
-	count.Parent = tile
+	if options.count then
+		Theme.label({
+			Size = UDim2.fromScale(0.42, 0.2),
+			Position = UDim2.fromScale(0.55, 0.02),
+			TextXAlignment = Enum.TextXAlignment.Right,
+			TextStrokeTransparency = 0.3,
+			Text = "x" .. options.count,
+		}, tile)
+	end
 
-	local name = Instance.new("TextLabel")
-	name.BackgroundTransparency = 1
-	name.Size = UDim2.fromScale(0.92, 0.2)
-	name.Position = UDim2.fromScale(0.04, 0.56)
-	name.Font = FONT
-	name.TextScaled = true
-	name.TextColor3 = color
-	name.Text = item.name
-	name.Parent = tile
+	local name = Theme.label({
+		Size = UDim2.fromScale(0.92, 0.2),
+		Position = UDim2.fromScale(0.04, 0.56),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextColor3 = color,
+		Text = item.name,
+	}, tile)
 
 	if options.footer then
-		local footer = Instance.new("TextLabel")
-		footer.BackgroundTransparency = 1
-		footer.Size = UDim2.fromScale(0.92, 0.18)
-		footer.Position = UDim2.fromScale(0.04, 0.78)
-		footer.Font = FONT_LIGHT
-		footer.TextScaled = true
-		footer.TextColor3 = if options.dimmed then Color3.fromRGB(255, 110, 110) else Color3.fromRGB(255, 220, 100)
-		footer.Text = options.footer
-		footer.Parent = tile
+		Theme.label({
+			Size = UDim2.fromScale(0.92, 0.18),
+			Position = UDim2.fromScale(0.04, 0.78),
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Font = FONT_LIGHT,
+			TextColor3 = if options.dimmed then Theme.danger else Theme.goldLight,
+			Text = options.footer,
+		}, tile)
 	end
 
 	if options.dimmed then
-		tile.BackgroundTransparency = 0.5
+		tile.BackgroundTransparency = 0.45
 		stroke.Transparency = 0.6
 		name.TextTransparency = 0.5
 		if icon:IsA("TextLabel") then

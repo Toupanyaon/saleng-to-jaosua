@@ -67,6 +67,25 @@ function CargoService:SellSelected(player: Player, buyerId: string, wanted: { [s
 	return sold, earned
 end
 
+-- Records an item in the collection book (Data.Index). The first time, tells the player.
+-- PlayerStateService publishes the book on the next Refresh.
+function CargoService:MarkFound(player: Player, itemId: string)
+	local data = DataService:Get(player)
+	local item = Items.byId[itemId]
+	if not data or not item or data.Index[itemId] then
+		return
+	end
+	data.Index[itemId] = true
+	Net.Notify:FireClient(
+		player,
+		string.format(
+			"📖 ของใหม่! บันทึก %s ลงสมุดสะสมแล้ว",
+			item.name
+		),
+		item.rarity
+	)
+end
+
 -- Adds one item to the cargo. Returns false if the cargo is full or the item is unknown.
 function CargoService:Add(player: Player, itemId: string): boolean
 	local data = DataService:Get(player)
@@ -77,7 +96,7 @@ function CargoService:Add(player: Player, itemId: string): boolean
 	if not CargoLogic.add(data.Cargo, itemId, capacity) then
 		return false
 	end
-	data.Index[itemId] = true
+	CargoService:MarkFound(player, itemId)
 
 	if #data.Cargo >= capacity and BonusService:Owns(player, "autoSell") then
 		-- Auto-sell uses the spawn shop's prices; rare goods it refuses stay for a real trip.

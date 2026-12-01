@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CargoLogic = require(Shared.Cargo.CargoLogic)
+local CollectionLogic = require(Shared.Collection.CollectionLogic)
 local Upgrades = require(Shared.Config.Upgrades)
 
 local DataService = require(script.Parent.DataService)
@@ -34,6 +35,7 @@ function PlayerStateService:Refresh(player: Player)
 	player:SetAttribute("Cash", data.Cash)
 	player:SetAttribute("CargoCount", #data.Cargo)
 	player:SetAttribute("CargoItems", CargoLogic.encodeCounts(data.Cargo)) -- for the inventory window
+	player:SetAttribute("FoundItems", CollectionLogic.encode(data.Index)) -- for the collection book
 	player:SetAttribute("CargoCapacity", vehicle.capacity)
 	player:SetAttribute("VehicleId", vehicle.id)
 	player:SetAttribute("ToolId", tool.id)

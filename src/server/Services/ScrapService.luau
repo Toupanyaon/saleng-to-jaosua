@@ -149,6 +149,9 @@ local function onDig(player: Player, pile: Pile)
 
 	local foundId, safeContentId = rollFind(player, pile)
 	local grantId = safeContentId or foundId
+	if safeContentId then
+		CargoService:MarkFound(player, foundId) -- the safe itself never enters the cargo
+	end
 	CargoService:Add(player, grantId)
 	Net.LootFound:FireClient(player, foundId, safeContentId, pile.part.Position)
 

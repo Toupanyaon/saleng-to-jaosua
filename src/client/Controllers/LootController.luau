@@ -13,13 +13,14 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Items = require(Shared:WaitForChild("Config"):WaitForChild("Items"))
+local Theme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Theme"))
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local LootFound = Remotes:WaitForChild("LootFound") :: RemoteEvent
 
 local player = Players.LocalPlayer
 
-local FONT = Enum.Font.BuilderSansBold
+local FONT = Theme.font
 local SAFE_SUSPENSE_SECONDS = 1.2
 local POPUP_SECONDS = 1.6
 
@@ -137,7 +138,7 @@ function LootController:Init()
 
 	flash = Instance.new("Frame")
 	flash.Size = UDim2.fromScale(1, 1)
-	flash.BackgroundColor3 = Color3.fromRGB(255, 245, 200)
+	flash.BackgroundColor3 = Theme.goldLight
 	flash.BackgroundTransparency = 1
 	flash.Visible = false
 	flash.Parent = gui
@@ -146,8 +147,9 @@ function LootController:Init()
 	popup.AnchorPoint = Vector2.new(0.5, 0.5)
 	popup.Position = UDim2.fromScale(0.5, 0.32)
 	popup.Size = UDim2.fromOffset(360, 110)
-	popup.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
-	popup.BackgroundTransparency = 0.2
+	popup.BackgroundColor3 = Theme.redDeep
+	popup.BackgroundTransparency = 0.05
+	Theme.goldBorder(popup, 3)
 	popup.Visible = false
 	popup.Parent = gui
 	local popupCorner = Instance.new("UICorner")

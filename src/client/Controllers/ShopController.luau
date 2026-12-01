@@ -21,15 +21,13 @@ local SellItems = Remotes:WaitForChild("SellItems") :: RemoteEvent
 
 local UI = script.Parent.Parent:WaitForChild("UI")
 local ItemTile = require(UI:WaitForChild("ItemTile"))
+local Theme = require(UI:WaitForChild("Theme"))
 local Window = require(UI:WaitForChild("Window"))
-local InventoryController = require(script.Parent:WaitForChild("InventoryController"))
 
 local player = Players.LocalPlayer
 
-local FONT = Enum.Font.BuilderSansBold
+local FONT = Theme.font
 local AUTO_CLOSE_DISTANCE = 30
-local GREEN = Color3.fromRGB(60, 170, 90)
-local GREY = Color3.fromRGB(80, 80, 90)
 
 local ShopController = {}
 
@@ -61,20 +59,6 @@ local function unitPrice(itemId: string): number?
 		return math.floor(item.value * factor)
 	end
 	return nil
-end
-
-local function button(text: string, color: Color3, parent: Instance): TextButton
-	local b = Instance.new("TextButton")
-	b.BackgroundColor3 = color
-	b.TextColor3 = Color3.fromRGB(255, 255, 255)
-	b.Font = FONT
-	b.TextScaled = true
-	b.Text = text
-	b.Parent = parent
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, 8)
-	c.Parent = b
-	return b
 end
 
 local function refresh()
@@ -124,16 +108,16 @@ local function refresh()
 		selectedLabel.TextColor3 = ItemTile.rarityColor(item.rarity)
 		qtyLabel.Text = string.format("%d / %d", quantity, owned)
 		sellButton.Text = string.format("ขาย ฿%s", NumberFormat.short(price * quantity))
-		sellButton.BackgroundColor3 = GREEN
+		Theme.paintButton(sellButton, "success")
 	else
 		selectedLabel.Text = "เลือกของที่จะขาย"
-		selectedLabel.TextColor3 = Color3.fromRGB(180, 180, 180)
+		selectedLabel.TextColor3 = Theme.muted
 		qtyLabel.Text = "-"
 		sellButton.Text = "ขาย"
-		sellButton.BackgroundColor3 = GREY
+		Theme.paintButton(sellButton, "disabled")
 	end
 	for _, b in { minusButton, plusButton, maxButton } do
-		b.BackgroundColor3 = if selectedId then Color3.fromRGB(70, 70, 85) else GREY
+		Theme.paintButton(b, if selectedId then "red" else "disabled")
 	end
 
 	sellAllButton.Text = if sellAllCount > 0
@@ -143,7 +127,7 @@ local function refresh()
 			NumberFormat.short(sellAllTotal)
 		)
 		else "ร้านนี้ไม่รับของที่คุณมี"
-	sellAllButton.BackgroundColor3 = if sellAllCount > 0 then Color3.fromRGB(230, 140, 40) else GREY
+	Theme.paintButton(sellAllButton, if sellAllCount > 0 then "gold" else "disabled")
 end
 
 local function close()
@@ -158,13 +142,12 @@ local function open(shop: BasePart, buyerId: string)
 	if not buyer then
 		return
 	end
-	InventoryController.Close()
 	currentShop = shop
 	currentBuyerId = buyerId
 	selectedId = nil
 	quantity = 1
 	window.title.Text = "🏪 " .. buyer.name
-	window.frame.Visible = true
+	Window.open(window)
 	refresh()
 end
 
@@ -187,13 +170,10 @@ function ShopController:Init()
 
 	-- Bottom bar: selected item, quantity, sell buttons.
 	local bar = Instance.new("Frame")
-	bar.BackgroundColor3 = Color3.fromRGB(30, 30, 37)
 	bar.Size = UDim2.new(1, 0, 0, 96)
 	bar.Position = UDim2.new(0, 0, 1, -96)
 	bar.Parent = window.body
-	local barCorner = Instance.new("UICorner")
-	barCorner.CornerRadius = UDim.new(0, 10)
-	barCorner.Parent = bar
+	Theme.panel(bar, Theme.redDark)
 
 	selectedLabel = Instance.new("TextLabel")
 	selectedLabel.BackgroundTransparency = 1
@@ -204,7 +184,7 @@ function ShopController:Init()
 	selectedLabel.TextXAlignment = Enum.TextXAlignment.Left
 	selectedLabel.Parent = bar
 
-	minusButton = button("-", GREY, bar)
+	minusButton = Theme.button("-", "disabled", bar)
 	minusButton.Size = UDim2.fromOffset(40, 40)
 	minusButton.Position = UDim2.new(0.34, 0, 0, 6)
 
@@ -214,22 +194,22 @@ function ShopController:Init()
 	qtyLabel.Position = UDim2.new(0.34, 44, 0, 6)
 	qtyLabel.Font = FONT
 	qtyLabel.TextScaled = true
-	qtyLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+	qtyLabel.TextColor3 = Theme.white
 	qtyLabel.Parent = bar
 
-	plusButton = button("+", GREY, bar)
+	plusButton = Theme.button("+", "disabled", bar)
 	plusButton.Size = UDim2.fromOffset(40, 40)
 	plusButton.Position = UDim2.new(0.34, 128, 0, 6)
 
-	maxButton = button("ทั้งหมด", GREY, bar)
+	maxButton = Theme.button("ทั้งหมด", "disabled", bar)
 	maxButton.Size = UDim2.fromOffset(70, 40)
 	maxButton.Position = UDim2.new(0.34, 172, 0, 6)
 
-	sellButton = button("ขาย", GREY, bar)
+	sellButton = Theme.button("ขาย", "disabled", bar)
 	sellButton.Size = UDim2.new(0.66, -262, 0, 40)
 	sellButton.Position = UDim2.new(0.34, 252, 0, 6)
 
-	sellAllButton = button("ขายทุกอย่างที่ร้านรับ", GREY, bar)
+	sellAllButton = Theme.button("ขายทุกอย่างที่ร้านรับ", "disabled", bar)
 	sellAllButton.Size = UDim2.new(1, -20, 0, 36)
 	sellAllButton.Position = UDim2.fromOffset(10, 52)
 

@@ -44,8 +44,25 @@ add("emptyPaper", "กระดาษเปล่า", "Common", 1, "📄")
 add("oldBanknotes", "ธนบัตรเก่า", "Epic", 5000, "💵")
 add("goldBar", "ทองคำแท่ง", "Legendary", 50000, "🪙")
 
+-- Uploaded pictures (see art/README.md). Paste the number from Asset Manager > Copy ID.
+-- An empty string keeps the emoji. Pictures for every other item can be added here later.
+local IMAGE_IDS: { [string]: string } = {
+	can = "",
+	cardboard = "",
+	goldNecklace = "",
+	newspaper = "",
+	plasticBottle = "",
+}
+for itemId, assetId in IMAGE_IDS do
+	local item = byId[itemId]
+	if item and assetId ~= "" then
+		item.imageId = if string.find(assetId, "rbxassetid://", 1, true) then assetId else "rbxassetid://" .. assetId
+	end
+end
+
 return {
 	byId = byId,
+	IMAGE_IDS = IMAGE_IDS,
 
 	SAFE_ID = "oldSafe",
 
@@ -65,12 +82,12 @@ return {
 		Legendary = "ตำนาน",
 	} :: { [Rarity]: string },
 
-	-- RGB 0-255, turned into Color3 on the client.
+	-- RGB 0-255, turned into Color3 on the client. Bright enough to read on the red UI theme.
 	RARITY_COLOR = {
-		Common = { 200, 200, 200 },
-		Uncommon = { 90, 200, 90 },
-		Rare = { 70, 150, 255 },
-		Epic = { 180, 90, 255 },
-		Legendary = { 255, 200, 40 },
+		Common = { 235, 235, 235 },
+		Uncommon = { 120, 230, 120 },
+		Rare = { 110, 190, 255 },
+		Epic = { 215, 150, 255 },
+		Legendary = { 255, 215, 70 },
 	} :: { [Rarity]: { number } },
 }

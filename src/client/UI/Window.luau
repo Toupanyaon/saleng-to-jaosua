@@ -1,8 +1,8 @@
 --!strict
--- A centered window with a title bar and close button, sized to fit phones and PCs.
--- Returns the parts callers fill in. Shared by the inventory and shop windows.
+-- A centered window in the game theme (red, gold border, gold title) with a close button,
+-- sized to fit phones and PCs. Shared by the inventory, shop and collection windows.
 
-local FONT = Enum.Font.BuilderSansBold
+local Theme = require(script.Parent:WaitForChild("Theme"))
 
 export type Window = {
 	frame: Frame,
@@ -13,53 +13,59 @@ export type Window = {
 
 local Window = {}
 
+local allFrames: { Frame } = {}
+
+-- Shows this window and hides every other one, so windows never stack on top of each other.
+function Window.open(window: Window)
+	for _, frame in allFrames do
+		frame.Visible = frame == window.frame
+	end
+end
+
 function Window.create(parent: Instance, titleText: string): Window
 	local frame = Instance.new("Frame")
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	frame.Position = UDim2.fromScale(0.5, 0.5)
-	frame.Size = UDim2.fromScale(0.7, 0.7)
-	frame.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
-	frame.BackgroundTransparency = 0.05
+	frame.Size = UDim2.fromScale(0.7, 0.72)
 	frame.Visible = false
 	frame.Parent = parent
+	Theme.panel(frame).Thickness = 3
+	table.insert(allFrames, frame)
 
 	local limits = Instance.new("UISizeConstraint")
 	limits.MinSize = Vector2.new(520, 300) -- the shop's sell bar needs this width
-	limits.MaxSize = Vector2.new(780, 540)
+	limits.MaxSize = Vector2.new(800, 560)
 	limits.Parent = frame
 
-	local cornerRadius = Instance.new("UICorner")
-	cornerRadius.CornerRadius = UDim.new(0, 14)
-	cornerRadius.Parent = frame
+	-- Title band: darker red with a gold line underneath.
+	local band = Instance.new("Frame")
+	band.BackgroundColor3 = Theme.redDeep
+	band.Size = UDim2.new(1, 0, 0, 54)
+	band.Parent = frame
+	Theme.corner(band, 12)
+	local line = Instance.new("Frame")
+	line.BackgroundColor3 = Theme.gold
+	line.BorderSizePixel = 0
+	line.Size = UDim2.new(1, 0, 0, 2)
+	line.Position = UDim2.new(0, 0, 1, -2)
+	line.Parent = band
 
-	local title = Instance.new("TextLabel")
-	title.BackgroundTransparency = 1
-	title.Size = UDim2.new(1, -70, 0, 40)
-	title.Position = UDim2.fromOffset(16, 8)
-	title.Font = FONT
-	title.TextScaled = true
-	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.TextColor3 = Color3.fromRGB(255, 255, 255)
-	title.Text = titleText
-	title.Parent = frame
+	local title = Theme.label({
+		Size = UDim2.new(1, -80, 0, 38),
+		Position = UDim2.fromOffset(16, 8),
+		TextColor3 = Theme.gold,
+		Text = titleText,
+	}, band)
 
-	local close = Instance.new("TextButton")
+	local close = Theme.button("X", "red", band)
 	close.Size = UDim2.fromOffset(40, 40)
-	close.Position = UDim2.new(1, -50, 0, 8)
-	close.BackgroundColor3 = Color3.fromRGB(170, 60, 60)
-	close.TextColor3 = Color3.fromRGB(255, 255, 255)
-	close.Font = FONT
-	close.TextScaled = true
-	close.Text = "X"
-	close.Parent = frame
-	local closeCorner = Instance.new("UICorner")
-	closeCorner.CornerRadius = UDim.new(0, 10)
-	closeCorner.Parent = close
+	close.Position = UDim2.new(1, -50, 0, 7)
+	Theme.goldBorder(close, 2)
 
 	local body = Instance.new("Frame")
 	body.BackgroundTransparency = 1
-	body.Size = UDim2.new(1, -24, 1, -64)
-	body.Position = UDim2.fromOffset(12, 56)
+	body.Size = UDim2.new(1, -24, 1, -70)
+	body.Position = UDim2.fromOffset(12, 62)
 	body.Parent = frame
 
 	close.Activated:Connect(function()
@@ -77,6 +83,7 @@ function Window.grid(parent: Instance, size: UDim2, position: UDim2): ScrollingF
 	grid.Size = size
 	grid.Position = position
 	grid.ScrollBarThickness = 6
+	grid.ScrollBarImageColor3 = Theme.gold
 	grid.CanvasSize = UDim2.new()
 	grid.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	grid.Parent = parent
@@ -94,12 +101,29 @@ function Window.grid(parent: Instance, size: UDim2, position: UDim2): ScrollingF
 	return grid
 end
 
-function Window.clearTiles(grid: ScrollingFrame)
+function Window.clearTiles(grid: Instance)
 	for _, child in grid:GetChildren() do
 		if child:IsA("GuiButton") then
 			child:Destroy()
 		end
 	end
+end
+
+-- A side panel (darker red) whose `content` frame can be cleared without losing the styling.
+function Window.sidePanel(parent: Instance, size: UDim2, position: UDim2): Frame
+	local panel = Instance.new("Frame")
+	panel.Size = size
+	panel.Position = position
+	panel.Parent = parent
+	Theme.panel(panel, Theme.redDark)
+
+	local content = Instance.new("Frame")
+	content.Name = "Content"
+	content.BackgroundTransparency = 1
+	content.Size = UDim2.new(1, -20, 1, -20)
+	content.Position = UDim2.fromOffset(10, 10)
+	content.Parent = panel
+	return content
 end
 
 return Window
