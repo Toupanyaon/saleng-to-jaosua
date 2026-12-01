@@ -8,7 +8,6 @@
 export type Buyer = {
 	id: string,
 	name: string,
-	tagline: string, -- one line shown on the shop sign
 	prices: { [string]: number },
 }
 
@@ -16,7 +15,6 @@ local byId: { [string]: Buyer } = {
 	scrapShop = {
 		id = "scrapShop",
 		name = "ร้านรับซื้อของเก่า",
-		tagline = "รับขวด กระป๋อง กระดาษ เหล็ก ทองแดง",
 		prices = {
 			plasticBottle = 1,
 			can = 1,
@@ -36,7 +34,6 @@ local byId: { [string]: Buyer } = {
 	repairShop = {
 		id = "repairShop",
 		name = "ร้านซ่อมเครื่องใช้ไฟฟ้า",
-		tagline = "รับพัดลม ทีวี แบตรถ สายไฟ ราคาดี",
 		prices = {
 			oldFan = 1.2,
 			crtTv = 1.2,
@@ -47,7 +44,6 @@ local byId: { [string]: Buyer } = {
 	antiqueShop = {
 		id = "antiqueShop",
 		name = "ร้านของเก่าโบราณ",
-		tagline = "รับนาฬิกา แจกัน จักรยานเก่า ธนบัตรเก่า",
 		prices = {
 			antiqueClock = 1,
 			celadonVase = 1,
@@ -59,7 +55,6 @@ local byId: { [string]: Buyer } = {
 	goldShop = {
 		id = "goldShop",
 		name = "ร้านทอง",
-		tagline = "รับซื้อทองเท่านั้น",
 		prices = {
 			goldNecklace = 1,
 			goldBar = 1,

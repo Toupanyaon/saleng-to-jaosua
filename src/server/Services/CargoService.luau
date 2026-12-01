@@ -49,6 +49,24 @@ function CargoService:SellTo(player: Player, buyerId: string): (number, number, 
 	return sold, earned, #data.Cargo
 end
 
+-- Sells the chosen amounts (already validated by the caller) at this buyer's prices.
+-- Returns (items sold, cash earned).
+function CargoService:SellSelected(player: Player, buyerId: string, wanted: { [string]: number }): (number, number)
+	local data = DataService:Get(player)
+	if not data or #data.Cargo == 0 then
+		return 0, 0
+	end
+	local sold, base = CargoLogic.sellSelected(data.Cargo, wanted, function(itemId)
+		local factor = Buyers.factor(buyerId, itemId)
+		local item = Items.byId[itemId]
+		return if factor and item then item.value * factor else nil
+	end)
+	local earned = math.floor(base * BonusService:Compute(player, "cash"))
+	data.Cash += earned
+	PlayerStateService:Refresh(player)
+	return sold, earned
+end
+
 -- Adds one item to the cargo. Returns false if the cargo is full or the item is unknown.
 function CargoService:Add(player: Player, itemId: string): boolean
 	local data = DataService:Get(player)

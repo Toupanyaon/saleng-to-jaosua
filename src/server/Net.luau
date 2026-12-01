@@ -5,6 +5,9 @@
 --   BuyUpgrade  client -> server  (kind: "Vehicle" | "Tool")      server picks the tier and price
 --   LootFound   server -> client  (itemId, safeContentId?, position)
 --   Notify      server -> client  (text, rarity?)                  toast message
+--   OpenShop    server -> client  (shop: BasePart, buyerId)        open the sell window
+--   SellItems   client -> server  (shop: BasePart, { [itemId]: count })
+--                                 server re-checks shop, distance, buyer and owned counts
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -30,4 +33,6 @@ return {
 	BuyUpgrade = event("BuyUpgrade"),
 	LootFound = event("LootFound"),
 	Notify = event("Notify"),
+	OpenShop = event("OpenShop"),
+	SellItems = event("SellItems"),
 }

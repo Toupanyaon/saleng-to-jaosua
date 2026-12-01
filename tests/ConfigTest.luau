@@ -26,6 +26,11 @@ local function checkEntries(label: string, entries: { LootTables.Entry })
 	assert(math.abs(total - 100) < 1e-6, string.format("%s: weights add up to %g, expected 100", label, total))
 end
 
+for itemId, item in Items.byId do
+	assert(item.id == itemId, itemId .. ": id field does not match its key")
+	assert(type(item.icon) == "string" and #item.icon > 0, itemId .. ": needs an icon")
+end
+
 for pileType, pile in LootTables.piles do
 	checkEntries("pile " .. pileType, pile.entries)
 	assert(pile.maxCharges > 0, pileType .. ": maxCharges must be > 0")

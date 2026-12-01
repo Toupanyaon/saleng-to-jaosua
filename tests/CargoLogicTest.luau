@@ -49,6 +49,25 @@ local none, zero = CargoLogic.sellAccepted(mixed, function()
 end)
 assert(none == 0 and zero == 0 and #mixed == 2, "a buyer that refuses everything sells nothing")
 
+-- sellSelected sells only the chosen amounts of accepted items.
+local bag = { "can", "can", "can", "goldBar", "copperWire" }
+local shopPrices: { [string]: number } = { can = 3, copperWire = 25 }
+local function shopPrice(id: string): number?
+	return shopPrices[id]
+end
+local n, sum = CargoLogic.sellSelected(bag, { can = 2 }, shopPrice)
+assert(n == 2 and sum == 6, "should sell exactly 2 cans for 6")
+assert(#bag == 3, "one can, the gold bar and the wire should remain")
+n, sum = CargoLogic.sellSelected(bag, { goldBar = 1 }, shopPrice)
+assert(n == 0 and sum == 0 and #bag == 3, "a refused item is never sold even if chosen")
+n, sum = CargoLogic.sellSelected(bag, { can = 99, copperWire = 1 }, shopPrice)
+assert(n == 2 and sum == 28, "asking for more than you have sells what you have")
+assert(#bag == 1 and bag[1] == "goldBar", "only the refused gold bar remains")
+n = CargoLogic.sellSelected(bag, { goldBar = -5 }, function()
+	return 1
+end)
+assert(n == 0, "negative counts sell nothing")
+
 -- encode/decode round trip, sorted and stable.
 local encoded = CargoLogic.encodeCounts({ "copperWire", "can", "can", "goldBar" })
 assert(encoded == "can:2,copperWire:1,goldBar:1", "unexpected encoding: " .. encoded)

@@ -48,6 +48,38 @@ function CargoLogic.sellAccepted(cargo: { string }, priceOf: (string) -> number?
 	return sold, total
 end
 
+-- Sells up to `wanted[itemId]` of each item, only where `priceOf` gives a price. Everything else
+-- stays in the cargo, in order. Asking for more than the player has just sells what they have.
+-- Returns (items sold, total price of the sold items).
+function CargoLogic.sellSelected(
+	cargo: { string },
+	wanted: { [string]: number },
+	priceOf: (string) -> number?
+): (number, number)
+	local remaining: { [string]: number } = {}
+	for itemId, count in wanted do
+		remaining[itemId] = math.max(math.floor(count), 0)
+	end
+	local kept = {}
+	local sold, total = 0, 0
+	for _, itemId in cargo do
+		local want = remaining[itemId]
+		local price = if want and want > 0 then priceOf(itemId) else nil
+		if price then
+			sold += 1
+			total += price
+			remaining[itemId] = want - 1
+		else
+			table.insert(kept, itemId)
+		end
+	end
+	table.clear(cargo)
+	for i, itemId in kept do
+		cargo[i] = itemId
+	end
+	return sold, total
+end
+
 function CargoLogic.countById(cargo: { string }): { [string]: number }
 	local counts: { [string]: number } = {}
 	for _, itemId in cargo do

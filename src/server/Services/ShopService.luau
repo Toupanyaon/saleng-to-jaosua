@@ -21,8 +21,12 @@ local Net = require(script.Parent.Parent.Net)
 local SHOP_TAG = "ScrapShop"
 local SELL_RANGE = 12
 local BUY_COOLDOWN = 0.3
+local SELL_COOLDOWN = 0.3
+local MAX_SELL_ENTRIES = 50 -- more distinct item ids than exist = a forged request
+local MAX_SELL_COUNT = 1000
 
 local lastBuy: { [Player]: number } = {}
+local lastSell: { [Player]: number } = {}
 local registered: { [Instance]: boolean } = {}
 
 local ShopService = {}
@@ -36,11 +40,17 @@ local function buyerIdOf(shop: BasePart): string
 	return Buyers.DEFAULT_ID
 end
 
-local function onSell(player: Player, shop: BasePart)
+local function inReach(player: Player, shop: BasePart): boolean
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	local reach = SELL_RANGE + math.max(shop.Size.X, shop.Size.Z) / 2 + 2
-	if not root or not root:IsA("BasePart") or (root.Position - shop.Position).Magnitude > reach then
+	-- A little extra range: the player may step back while choosing what to sell.
+	local reach = SELL_RANGE + math.max(shop.Size.X, shop.Size.Z) / 2 + 6
+	return root ~= nil and root:IsA("BasePart") and (root.Position - shop.Position).Magnitude <= reach
+end
+
+-- Prompt at the shop: just open the sell window on that player's screen.
+local function onOpenShop(player: Player, shop: BasePart)
+	if not inReach(player, shop) then
 		return
 	end
 	local data = DataService:Get(player)
@@ -54,23 +64,44 @@ local function onSell(player: Player, shop: BasePart)
 		)
 		return
 	end
+	Net.OpenShop:FireClient(player, shop, buyerIdOf(shop))
+end
 
-	-- The buyer comes from the shop part on the server, never from the client.
-	local count, earned, refused = CargoService:SellTo(player, buyerIdOf(shop))
+-- The client says which shop and how many of each item. Everything is re-checked here: the shop
+-- must be a registered shop part, the player must be next to it, the buyer comes from the part
+-- (never the client), and CargoLogic caps each count at what the player actually carries.
+local function onSellItems(player: Player, shop: unknown, wanted: unknown)
+	local now = os.clock()
+	if now - (lastSell[player] or 0) < SELL_COOLDOWN then
+		return
+	end
+	lastSell[player] = now
+
+	if typeof(shop) ~= "Instance" or not registered[shop :: Instance] or not (shop :: Instance):IsA("BasePart") then
+		return
+	end
+	local shopPart = shop :: BasePart
+	if type(wanted) ~= "table" or not inReach(player, shopPart) then
+		return
+	end
+
+	local clean: { [string]: number } = {}
+	local entries = 0
+	for itemId, count in wanted :: { [any]: any } do
+		entries += 1
+		if entries > MAX_SELL_ENTRIES then
+			return
+		end
+		if type(itemId) == "string" and type(count) == "number" and count == count and count >= 1 then
+			clean[itemId] = math.min(math.floor(count), MAX_SELL_COUNT)
+		end
+	end
+
+	local count, earned = CargoService:SellSelected(player, buyerIdOf(shopPart), clean)
 	if count == 0 then
 		Net.Notify:FireClient(
 			player,
-			"ร้านนี้ไม่รับซื้อของที่คุณมี ลองดูในหน้าต่างกระสอบว่าขายที่ไหน"
-		)
-	elseif refused > 0 then
-		Net.Notify:FireClient(
-			player,
-			string.format(
-				"ขาย %d ชิ้น ได้ ฿%s (ร้านนี้ไม่รับอีก %d ชิ้น)",
-				count,
-				NumberFormat.short(earned),
-				refused
-			)
+			"ร้านนี้ไม่รับซื้อของที่เลือก"
 		)
 	else
 		Net.Notify:FireClient(
@@ -83,14 +114,15 @@ end
 local function addSign(shop: BasePart, buyer: Buyers.Buyer)
 	local sign = Instance.new("BillboardGui")
 	sign.Name = "ShopSign"
-	sign.Size = UDim2.fromOffset(260, 70)
-	sign.StudsOffset = Vector3.new(0, shop.Size.Y / 2 + 4, 0)
+	sign.Size = UDim2.fromOffset(260, 44)
+	sign.StudsOffset = Vector3.new(0, shop.Size.Y / 2 + 3, 0)
 	sign.AlwaysOnTop = true
 	sign.MaxDistance = 600
 	sign.Parent = shop
 
+	-- Name only: what each shop buys is for players to discover (the inventory window tells them).
 	local title = Instance.new("TextLabel")
-	title.Size = UDim2.fromScale(1, 0.6)
+	title.Size = UDim2.fromScale(1, 1)
 	title.BackgroundTransparency = 1
 	title.Font = Enum.Font.BuilderSansBold
 	title.TextScaled = true
@@ -98,17 +130,6 @@ local function addSign(shop: BasePart, buyer: Buyers.Buyer)
 	title.TextStrokeTransparency = 0.3
 	title.Text = buyer.name
 	title.Parent = sign
-
-	local tagline = Instance.new("TextLabel")
-	tagline.Size = UDim2.fromScale(1, 0.4)
-	tagline.Position = UDim2.fromScale(0, 0.6)
-	tagline.BackgroundTransparency = 1
-	tagline.Font = Enum.Font.BuilderSans
-	tagline.TextScaled = true
-	tagline.TextColor3 = Color3.fromRGB(255, 220, 120)
-	tagline.TextStrokeTransparency = 0.4
-	tagline.Text = buyer.tagline
-	tagline.Parent = sign
 end
 
 local function registerShop(shop: Instance)
@@ -128,7 +149,7 @@ local function registerShop(shop: Instance)
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = shop
 	prompt.Triggered:Connect(function(player)
-		onSell(player, shop)
+		onOpenShop(player, shop)
 	end)
 end
 
@@ -183,8 +204,10 @@ function ShopService:Start()
 	end)
 
 	Net.BuyUpgrade.OnServerEvent:Connect(onBuyUpgrade)
+	Net.SellItems.OnServerEvent:Connect(onSellItems)
 	Players.PlayerRemoving:Connect(function(player)
 		lastBuy[player] = nil
+		lastSell[player] = nil
 	end)
 end
 
