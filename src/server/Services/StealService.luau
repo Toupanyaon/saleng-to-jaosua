@@ -1,7 +1,8 @@
 --!strict
--- Stealing one item from another player's cargo. Every player's character gets a "StealPrompt";
--- the server decides with Shared/Steal/StealRules and moves the item. The owner's own client
--- hides its prompt (StealPromptController), but the server still refuses self-steals.
+-- Stealing one item from another player's parked vehicle. Every vehicle gets a "StealPrompt"
+-- on its cargo pile (hidden on the owner's own screen by PromptController). The server decides
+-- with Shared/Steal/StealRules and moves the item into the thief's bag. Bags carried on foot are
+-- never stolen from.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -14,6 +15,7 @@ local StealRules = require(Shared.Steal.StealRules)
 
 local CargoService = require(script.Parent.CargoService)
 local DataService = require(script.Parent.DataService)
+local VehicleService = require(script.Parent.VehicleService)
 local Net = require(script.Parent.Parent.Net)
 
 local SAFE_ZONE_TAG = "SafeZone"
@@ -23,16 +25,14 @@ local STUDIO_NEWBIE_SECONDS = 20
 
 local lastSteal: { [Player]: number } = {}
 local protectedUntil: { [Player]: number } = {}
+local prompts: { [Player]: ProximityPrompt } = {}
 
 local StealService = {}
 
 local function rootPart(player: Player): BasePart?
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if root and root:IsA("BasePart") then
-		return root
-	end
-	return nil
+	return if root and root:IsA("BasePart") then root else nil
 end
 
 local function inSafeZone(position: Vector3): boolean
@@ -52,8 +52,9 @@ local function onSteal(thief: Player, victim: Player)
 	local thiefData = DataService:Get(thief)
 	local victimData = DataService:Get(victim)
 	local thiefRoot = rootPart(thief)
-	local victimRoot = rootPart(victim)
-	if not thiefData or not victimData or not thiefRoot or not victimRoot then
+	local vehicle = VehicleService:Get(victim)
+	local chassis = vehicle and vehicle.PrimaryPart
+	if not thiefData or not victimData or not thiefRoot or not chassis then
 		return
 	end
 
@@ -61,27 +62,28 @@ local function onSteal(thief: Player, victim: Player)
 	local ok, reason = StealRules.check({
 		now = now,
 		sameUser = thief == victim,
-		distance = (thiefRoot.Position - victimRoot.Position).Magnitude,
+		distance = VehicleService:DistanceTo(victim, thiefRoot.Position),
 		thiefLastSteal = lastSteal[thief],
 		victimProtectedUntil = protectedUntil[victim],
 		thiefPlaySeconds = thiefData.PlaySeconds,
 		victimPlaySeconds = victimData.PlaySeconds,
 		thiefInSafeZone = inSafeZone(thiefRoot.Position),
-		victimInSafeZone = inSafeZone(victimRoot.Position),
+		victimInSafeZone = inSafeZone(chassis.Position),
 		victimCargoCount = #victimData.Cargo,
-		thiefFreeSpace = CargoService:FreeSpace(thief),
+		thiefFreeSpace = CargoService:BagFreeSpace(thief),
+		victimDriving = VehicleService:IsDriving(victim),
 	})
 	if not ok then
 		Net.Notify:FireClient(thief, reason)
 		return
 	end
 
-	local itemId = CargoService:TakeRandom(victim)
+	local itemId = CargoService:TakeRandomFromVehicle(victim)
 	if not itemId then
 		return
 	end
-	if not CargoService:Add(thief, itemId) then
-		CargoService:Add(victim, itemId) -- give it back; should not happen after the rules check
+	if not CargoService:AddToBag(thief, itemId) then
+		CargoService:ReturnToVehicle(victim, itemId) -- should not happen after the rules check
 		return
 	end
 
@@ -91,74 +93,67 @@ local function onSteal(thief: Player, victim: Player)
 	local item = Items.byId[itemId]
 	Net.Notify:FireClient(
 		thief,
-		string.format("ขโมย %s จาก %s สำเร็จ!", item.name, victim.DisplayName),
+		string.format("ขโมย %s จากรถของ %s สำเร็จ!", item.name, victim.DisplayName),
 		item.rarity
 	)
 	Net.Notify:FireClient(
 		victim,
-		string.format("โดน %s ขโมย %s ไป!", thief.DisplayName, item.name),
+		string.format("โดน %s ขโมย %s ไปจากรถ!", thief.DisplayName, item.name),
 		"Danger"
 	)
 end
 
-local function attachPrompt(player: Player, character: Model)
-	local root = character:WaitForChild("HumanoidRootPart", 10)
-	if not root then
+local function attachPrompt(owner: Player, vehicle: Model)
+	local pile = vehicle:FindFirstChild("CargoPile")
+	if not pile then
 		return
 	end
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = PROMPT_NAME
 	prompt.ActionText = "ขโมย"
-	prompt.ObjectText = player.DisplayName
+	prompt.ObjectText = "รถของ " .. owner.DisplayName
 	prompt.HoldDuration = StealRules.HOLD_DURATION
 	prompt.MaxActivationDistance = StealRules.RANGE
 	prompt.RequiresLineOfSight = false
 	prompt.KeyboardKeyCode = Enum.KeyCode.F
 	prompt.Enabled = false
-	prompt.Parent = root
+	prompt:SetAttribute("Audience", "Others")
+	prompt.Parent = pile
 	prompt.Triggered:Connect(function(thief)
-		onSteal(thief, player)
+		onSteal(thief, owner)
 	end)
+	prompts[owner] = prompt
 end
 
--- Only show the prompt when a steal could plausibly succeed (cargo not empty, not protected).
+-- Only show the prompt when a steal could plausibly succeed.
 local function refreshPrompts()
 	local now = os.clock()
-	for _, player in Players:GetPlayers() do
-		local root = rootPart(player)
-		local prompt = root and root:FindFirstChild(PROMPT_NAME)
-		if prompt and prompt:IsA("ProximityPrompt") then
-			local data = DataService:Get(player)
+	for owner, prompt in prompts do
+		if prompt.Parent then
+			local data = DataService:Get(owner)
 			prompt.Enabled = data ~= nil
 				and #data.Cargo > 0
 				and data.PlaySeconds >= StealRules.NEWBIE_SECONDS
-				and now >= (protectedUntil[player] or 0)
+				and now >= (protectedUntil[owner] or 0)
+				and not VehicleService:IsDriving(owner)
+		else
+			prompts[owner] = nil
 		end
 	end
 end
 
 function StealService:Start()
 	if RunService:IsStudio() then
-		-- Let Studio playtests (Test > Start with 2 players) try stealing without waiting 10 minutes.
+		-- Let Studio playtests (2 players) try stealing without waiting 10 minutes.
 		StealRules.NEWBIE_SECONDS = STUDIO_NEWBIE_SECONDS
 	end
 
-	local function onPlayer(player: Player)
-		if player.Character then
-			task.spawn(attachPrompt, player, player.Character)
-		end
-		player.CharacterAdded:Connect(function(character)
-			attachPrompt(player, character)
-		end)
-	end
-	for _, player in Players:GetPlayers() do
-		onPlayer(player)
-	end
-	Players.PlayerAdded:Connect(onPlayer)
+	VehicleService:OnSpawned(attachPrompt)
 
 	Players.PlayerRemoving:Connect(function(player)
 		lastSteal[player] = nil
 		protectedUntil[player] = nil
+		prompts[player] = nil
 	end)
 
 	task.spawn(function()

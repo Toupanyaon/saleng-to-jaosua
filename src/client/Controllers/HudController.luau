@@ -1,6 +1,7 @@
 --!strict
--- On-screen HUD: cash, cargo, the upgrade panel and toast messages. Reads Player attributes set by
--- the server (PlayerStateService) and never decides prices: the Buy buttons only send a request.
+-- On-screen HUD: cash, bag and vehicle load, the garage panel (upgrades + paint), the summon
+-- button and toast messages. Reads Player attributes set by the server (PlayerStateService) and
+-- never decides prices: buttons only send requests.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,41 +16,33 @@ local Theme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Them
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local BuyUpgrade = Remotes:WaitForChild("BuyUpgrade") :: RemoteEvent
 local Notify = Remotes:WaitForChild("Notify") :: RemoteEvent
+local SummonVehicle = Remotes:WaitForChild("SummonVehicle") :: RemoteEvent
+local SetPaint = Remotes:WaitForChild("SetPaint") :: RemoteEvent
 
 local player = Players.LocalPlayer
 
-local FONT = Theme.font
 local TOAST_SECONDS = 3
 local MAX_TOASTS = 5
-local DANGER_COLOR = Theme.danger
 
 local HudController = {}
 
 local cashLabel: TextLabel
-local cargoLabel: TextLabel
+local bagLabel: TextLabel
+local vehicleLabel: TextLabel
 local toastHolder: Frame
-local panel: Frame
-local vehicleText: TextLabel
-local vehicleButton: TextButton
-local toolText: TextLabel
-local toolButton: TextButton
+local garage: Frame
+type Row = { text: TextLabel, button: TextButton }
+local rows: { [string]: Row } = {}
+local swatches: { TextButton } = {}
 
-local function make<T>(className: string, props: { [string]: any }, parent: Instance?): T
-	local instance = Instance.new(className)
-	for key, value in props do
-		(instance :: any)[key] = value
-	end
-	instance.Parent = parent
-	return (instance :: any) :: T
-end
-
-local function corner(parent: Instance)
-	make("UICorner", { CornerRadius = UDim.new(0, 10) }, parent)
+local function attr(name: string, default: any): any
+	local value = player:GetAttribute(name)
+	return if value == nil then default else value
 end
 
 local function colorFor(kind: string?): Color3
 	if kind == "Danger" then
-		return DANGER_COLOR
+		return Theme.danger
 	end
 	local rgb = kind and Items.RARITY_COLOR[kind :: any]
 	if rgb then
@@ -59,34 +52,30 @@ local function colorFor(kind: string?): Color3
 end
 
 function HudController.Toast(text: string, kind: string?)
-	local children = toastHolder:GetChildren()
-	local toasts = 0
-	for _, child in children do
+	local toasts = {}
+	for _, child in toastHolder:GetChildren() do
 		if child:IsA("TextLabel") then
-			toasts += 1
+			table.insert(toasts, child)
 		end
 	end
-	if toasts >= MAX_TOASTS then
-		for _, child in children do
-			if child:IsA("TextLabel") then
-				child:Destroy()
-				break
-			end
-		end
+	if #toasts >= MAX_TOASTS then
+		toasts[1]:Destroy()
 	end
 
-	local label = make("TextLabel", {
+	local label = Theme.label({
 		Size = UDim2.new(1, 0, 0, 34),
-		BackgroundColor3 = Theme.redDeep,
 		BackgroundTransparency = 0.1,
+		BackgroundColor3 = Theme.redDeep,
 		TextColor3 = colorFor(kind),
-		Font = FONT,
-		TextScaled = true,
+		TextXAlignment = Enum.TextXAlignment.Center,
 		Text = text,
-	}, toastHolder) :: TextLabel
-	corner(label)
+	}, toastHolder)
+	Theme.corner(label, 10)
 	Theme.goldBorder(label, 1.5)
-	make("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, label)
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0, 10)
+	padding.PaddingRight = UDim.new(0, 10)
+	padding.Parent = label
 
 	task.delay(TOAST_SECONDS, function()
 		if not label.Parent then
@@ -101,139 +90,159 @@ function HudController.Toast(text: string, kind: string?)
 	end)
 end
 
-local function setRow(textLabel: TextLabel, button: TextButton, title: string, currentName: string, nextTier: any)
+local function setRow(row: Row, title: string, currentName: string, nextTier: { name: string, price: number }?)
 	if nextTier then
-		textLabel.Text = string.format("%s: %s → %s", title, currentName, nextTier.name)
-		button.Text = "฿" .. NumberFormat.short(nextTier.price)
-		local cash = player:GetAttribute("Cash")
-		local affordable = type(cash) == "number" and cash >= nextTier.price
-		Theme.paintButton(button, if affordable then "success" else "disabled")
-		button.Active = true
+		row.text.Text = string.format("%s: %s → %s", title, currentName, nextTier.name)
+		row.button.Text = "฿" .. NumberFormat.short(nextTier.price)
+		Theme.paintButton(row.button, if attr("Cash", 0) >= nextTier.price then "success" else "disabled")
 	else
-		textLabel.Text = string.format("%s: %s (สูงสุดแล้ว)", title, currentName)
-		button.Text = "MAX"
-		Theme.paintButton(button, "disabled")
-		button.Active = false
+		row.text.Text = string.format("%s: %s (สูงสุด)", title, currentName)
+		row.button.Text = "MAX"
+		Theme.paintButton(row.button, "disabled")
 	end
 end
 
 local function refresh()
-	local cash = player:GetAttribute("Cash")
-	local cargoCount = player:GetAttribute("CargoCount")
-	local capacity = player:GetAttribute("CargoCapacity")
-	cashLabel.Text = "฿ " .. NumberFormat.short(if type(cash) == "number" then cash else 0)
-	cargoLabel.Text = string.format(
-		"กระสอบ %d/%d",
-		if type(cargoCount) == "number" then cargoCount else 0,
-		if type(capacity) == "number" then capacity else 0
-	)
-	local full = type(cargoCount) == "number" and type(capacity) == "number" and cargoCount >= capacity
-	cargoLabel.TextColor3 = if full then DANGER_COLOR else Theme.white
+	cashLabel.Text = "฿ " .. NumberFormat.short(attr("Cash", 0))
 
-	local vehicleId = player:GetAttribute("VehicleId")
-	local toolId = player:GetAttribute("ToolId")
-	local vehicle = Upgrades.vehicle(if type(vehicleId) == "string" then vehicleId else "")
-	local tool = Upgrades.tool(if type(toolId) == "string" then toolId else "")
-	setRow(vehicleText, vehicleButton, "พาหนะ", vehicle.name, Upgrades.nextVehicle(vehicle.id))
-	setRow(toolText, toolButton, "เครื่องมือ", tool.name, Upgrades.nextTool(tool.id))
+	local bagCount, bagCap = attr("BagCount", 0), attr("BagCapacity", 0)
+	bagLabel.Text = string.format("🎒 กระสอบ %d/%d", bagCount, bagCap)
+	bagLabel.TextColor3 = if bagCap > 0 and bagCount >= bagCap then Theme.danger else Theme.white
+
+	local carCount, carCap = attr("CargoCount", 0), attr("CargoCapacity", 0)
+	vehicleLabel.Text = string.format("🛻 บนรถ %d/%d", carCount, carCap)
+	vehicleLabel.TextColor3 = if carCap > 0 and carCount >= carCap then Theme.danger else Theme.white
+
+	local vehicle = Upgrades.vehicle(attr("VehicleId", ""))
+	local tool = Upgrades.tool(attr("ToolId", ""))
+	local bag = Upgrades.bag(attr("BagId", ""))
+	setRow(rows.Vehicle, "รถ", vehicle.name, Upgrades.nextVehicle(vehicle.id))
+	setRow(rows.Tool, "เครื่องมือ", tool.name, Upgrades.nextTool(tool.id))
+	setRow(rows.Bag, "กระสอบ", bag.name, Upgrades.nextBag(bag.id))
+
+	local paint = Upgrades.paintIndex(attr("PaintIndex", 1))
+	for i, swatch in swatches do
+		local stroke = swatch:FindFirstChildOfClass("UIStroke")
+		if stroke then
+			stroke.Color = if i == paint then Theme.white else Theme.redDeep
+			stroke.Thickness = if i == paint then 3 else 1
+		end
+	end
 end
 
-local function buildUpgradeRow(order: number): (TextLabel, TextButton)
-	local row = make("Frame", {
-		Size = UDim2.new(1, 0, 0, 44),
-		BackgroundTransparency = 1,
-		LayoutOrder = order,
-	}, panel) :: Frame
-	local text = make("TextLabel", {
-		Size = UDim2.fromScale(0.68, 1),
-		BackgroundTransparency = 1,
-		TextColor3 = Theme.white,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Font = FONT,
-		TextScaled = true,
-	}, row) :: TextLabel
-	local button = make("TextButton", {
-		Size = UDim2.fromScale(0.3, 1),
-		Position = UDim2.fromScale(0.7, 0),
-		TextColor3 = Theme.white,
-		Font = FONT,
-		TextScaled = true,
-	}, row) :: TextButton
-	corner(button)
-	return text, button
+local function buildRow(kind: string, order: number)
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, 0, 0, 40)
+	row.BackgroundTransparency = 1
+	row.LayoutOrder = order
+	row.Parent = garage
+	local text = Theme.label({ Size = UDim2.fromScale(0.68, 1) }, row)
+	local button = Theme.button("", "disabled", row)
+	button.Size = UDim2.fromScale(0.3, 1)
+	button.Position = UDim2.fromScale(0.7, 0)
+	button.Activated:Connect(function()
+		BuyUpgrade:FireServer(kind)
+	end)
+	rows[kind] = { text = text, button = button }
+end
+
+local function bottomButton(text: string, x: number, width: number, parent: Instance): TextButton
+	local button = Theme.button(text, "gold", parent)
+	button.Size = UDim2.fromOffset(width, 46)
+	button.Position = UDim2.new(0, x, 1, -58)
+	Theme.goldBorder(button, 2).Color = Theme.redDeep
+	return button
 end
 
 function HudController:Init()
-	local gui = make("ScreenGui", {
-		Name = "Hud",
-		ResetOnSpawn = false,
-		IgnoreGuiInset = false,
-	}, player:WaitForChild("PlayerGui"))
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "Hud"
+	gui.ResetOnSpawn = false
+	gui.Parent = player:WaitForChild("PlayerGui")
 
-	local stats = make("Frame", {
-		Size = UDim2.fromOffset(220, 84),
-		Position = UDim2.fromOffset(12, 12),
-	}, gui) :: Frame
+	local stats = Instance.new("Frame")
+	stats.Size = UDim2.fromOffset(230, 112)
+	stats.Position = UDim2.fromOffset(12, 12)
+	stats.Parent = gui
 	Theme.panel(stats)
-	make("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingTop = UDim.new(0, 6) }, stats)
-	cashLabel = make("TextLabel", {
-		Size = UDim2.new(1, -10, 0, 40),
-		BackgroundTransparency = 1,
-		TextColor3 = Theme.goldLight,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Font = FONT,
-		TextScaled = true,
-	}, stats) :: TextLabel
-	cargoLabel = make("TextLabel", {
-		Size = UDim2.new(1, -10, 0, 30),
-		Position = UDim2.fromOffset(0, 42),
-		BackgroundTransparency = 1,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Font = FONT,
-		TextScaled = true,
-	}, stats) :: TextLabel
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0, 10)
+	padding.PaddingTop = UDim.new(0, 6)
+	padding.Parent = stats
+	cashLabel = Theme.label({ Size = UDim2.new(1, -10, 0, 38), TextColor3 = Theme.goldLight }, stats)
+	bagLabel = Theme.label({ Size = UDim2.new(1, -10, 0, 28), Position = UDim2.fromOffset(0, 40) }, stats)
+	vehicleLabel = Theme.label({ Size = UDim2.new(1, -10, 0, 28), Position = UDim2.fromOffset(0, 70) }, stats)
 
-	toastHolder = make("Frame", {
-		Size = UDim2.fromOffset(420, 200),
-		Position = UDim2.new(0.5, -210, 0, 12),
-		BackgroundTransparency = 1,
-	}, gui) :: Frame
-	make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, toastHolder)
+	toastHolder = Instance.new("Frame")
+	toastHolder.Size = UDim2.fromOffset(440, 200)
+	toastHolder.Position = UDim2.new(0.5, -220, 0, 12)
+	toastHolder.BackgroundTransparency = 1
+	toastHolder.Parent = gui
+	local toastLayout = Instance.new("UIListLayout")
+	toastLayout.Padding = UDim.new(0, 6)
+	toastLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	toastLayout.Parent = toastHolder
 
-	local toggle = make("TextButton", {
-		Size = UDim2.fromOffset(140, 46),
-		Position = UDim2.new(0, 12, 1, -58),
-		Font = FONT,
-		TextScaled = true,
-		Text = "⬆️ อัปเกรด",
-	}, gui) :: TextButton
-	corner(toggle)
-	Theme.paintButton(toggle, "gold")
-	Theme.goldBorder(toggle, 2).Color = Theme.redDeep
+	-- Garage: upgrades and paint.
+	garage = Instance.new("Frame")
+	garage.Size = UDim2.fromOffset(400, 214)
+	garage.Position = UDim2.new(0, 12, 1, -284)
+	garage.Visible = false
+	garage.Parent = gui
+	Theme.panel(garage)
+	local garagePadding = Instance.new("UIPadding")
+	garagePadding.PaddingLeft = UDim.new(0, 10)
+	garagePadding.PaddingRight = UDim.new(0, 10)
+	garagePadding.PaddingTop = UDim.new(0, 10)
+	garagePadding.Parent = garage
+	local garageLayout = Instance.new("UIListLayout")
+	garageLayout.Padding = UDim.new(0, 8)
+	garageLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	garageLayout.Parent = garage
+	buildRow("Vehicle", 1)
+	buildRow("Tool", 2)
+	buildRow("Bag", 3)
 
-	panel = make("Frame", {
-		Size = UDim2.fromOffset(380, 120),
-		Position = UDim2.new(0, 12, 1, -190),
-		Visible = false,
-	}, gui) :: Frame
-	Theme.panel(panel)
-	make("UIPadding", {
-		PaddingLeft = UDim.new(0, 10),
-		PaddingRight = UDim.new(0, 10),
-		PaddingTop = UDim.new(0, 10),
-	}, panel)
-	make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, panel)
-	vehicleText, vehicleButton = buildUpgradeRow(1)
-	toolText, toolButton = buildUpgradeRow(2)
+	local paintRow = Instance.new("Frame")
+	paintRow.Size = UDim2.new(1, 0, 0, 34)
+	paintRow.BackgroundTransparency = 1
+	paintRow.LayoutOrder = 4
+	paintRow.Parent = garage
+	Theme.label({ Size = UDim2.new(0, 70, 1, 0), Text = "สีรถ" }, paintRow)
+	local swatchHolder = Instance.new("Frame")
+	swatchHolder.Size = UDim2.new(1, -74, 1, 0)
+	swatchHolder.Position = UDim2.fromOffset(74, 0)
+	swatchHolder.BackgroundTransparency = 1
+	swatchHolder.Parent = paintRow
+	local swatchLayout = Instance.new("UIListLayout")
+	swatchLayout.FillDirection = Enum.FillDirection.Horizontal
+	swatchLayout.Padding = UDim.new(0, 6)
+	swatchLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	swatchLayout.Parent = swatchHolder
+	for i, rgb in Upgrades.PAINT_COLORS do
+		local swatch = Instance.new("TextButton")
+		swatch.Text = ""
+		swatch.Size = UDim2.fromOffset(28, 28)
+		swatch.BackgroundColor3 = Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+		swatch.LayoutOrder = i
+		swatch.Parent = swatchHolder
+		Theme.corner(swatch, 14)
+		local stroke = Instance.new("UIStroke")
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Parent = swatch
+		swatch.Activated:Connect(function()
+			SetPaint:FireServer(i)
+		end)
+		swatches[i] = swatch
+	end
 
-	toggle.Activated:Connect(function()
-		panel.Visible = not panel.Visible
+	local garageButton = bottomButton("⬆️ อัปเกรด", 12, 140, gui)
+	garageButton.Activated:Connect(function()
+		garage.Visible = not garage.Visible
 	end)
-	vehicleButton.Activated:Connect(function()
-		BuyUpgrade:FireServer("Vehicle")
-	end)
-	toolButton.Activated:Connect(function()
-		BuyUpgrade:FireServer("Tool")
+	local summonButton = bottomButton("🛻 เรียกรถ", 478, 140, gui)
+	summonButton.Activated:Connect(function()
+		SummonVehicle:FireServer()
 	end)
 end
 

@@ -1,6 +1,7 @@
 --!strict
--- Mirrors player data to things the client can see: Player attributes (HUD), leaderstats
--- (leaderboard) and the character's walk speed. Call Refresh(player) after changing data.
+-- Mirrors player data to things the client can see: Player attributes (HUD, windows),
+-- leaderstats (leaderboard) and walk speed. Call Refresh(player) after changing data.
+-- Other services can react to every refresh with OnRefresh (e.g. the cargo pile on the vehicle).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,12 +17,10 @@ local CASH_STAT_NAME = "เงิน"
 
 local PlayerStateService = {}
 
-local function applyWalkSpeed(player: Player, walkSpeed: number)
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if humanoid then
-		humanoid.WalkSpeed = walkSpeed
-	end
+local refreshCallbacks: { (Player, DataService.PlayerData) -> () } = {}
+
+function PlayerStateService:OnRefresh(callback: (Player, DataService.PlayerData) -> ())
+	table.insert(refreshCallbacks, callback)
 end
 
 function PlayerStateService:Refresh(player: Player)
@@ -31,15 +30,24 @@ function PlayerStateService:Refresh(player: Player)
 	end
 	local vehicle = Upgrades.vehicle(data.Vehicle)
 	local tool = Upgrades.tool(data.Tool)
+	local bag = Upgrades.bag(data.BagTier)
 
 	player:SetAttribute("Cash", data.Cash)
+	-- Vehicle cargo
 	player:SetAttribute("CargoCount", #data.Cargo)
-	player:SetAttribute("CargoItems", CargoLogic.encodeCounts(data.Cargo)) -- for the inventory window
-	player:SetAttribute("FoundItems", CollectionLogic.encode(data.Index)) -- for the collection book
+	player:SetAttribute("CargoItems", CargoLogic.encodeCounts(data.Cargo))
 	player:SetAttribute("CargoCapacity", vehicle.capacity)
+	-- Bag carried on foot
+	player:SetAttribute("BagCount", #data.Bag)
+	player:SetAttribute("BagItems", CargoLogic.encodeCounts(data.Bag))
+	player:SetAttribute("BagCapacity", bag.capacity)
+	player:SetAttribute("BagId", bag.id)
+	-- Upgrades and collection
 	player:SetAttribute("VehicleId", vehicle.id)
+	player:SetAttribute("PaintIndex", Upgrades.paintIndex(data.PaintIndex))
 	player:SetAttribute("ToolId", tool.id)
 	player:SetAttribute("DigTime", tool.digTime)
+	player:SetAttribute("FoundItems", CollectionLogic.encode(data.Index))
 
 	local leaderstats = player:FindFirstChild("leaderstats")
 	local cashStat = leaderstats and leaderstats:FindFirstChild(CASH_STAT_NAME)
@@ -47,7 +55,9 @@ function PlayerStateService:Refresh(player: Player)
 		cashStat.Value = data.Cash
 	end
 
-	applyWalkSpeed(player, vehicle.walkSpeed)
+	for _, callback in refreshCallbacks do
+		task.spawn(callback, player, data)
+	end
 end
 
 function PlayerStateService:Start()
@@ -60,10 +70,16 @@ function PlayerStateService:Start()
 		leaderstats.Parent = player
 
 		PlayerStateService:Refresh(player)
-		player.CharacterAdded:Connect(function(character)
-			character:WaitForChild("Humanoid")
-			PlayerStateService:Refresh(player)
-		end)
+		local function setWalkSpeed(character: Model)
+			local humanoid = character:WaitForChild("Humanoid", 10)
+			if humanoid and humanoid:IsA("Humanoid") then
+				humanoid.WalkSpeed = Upgrades.WALK_SPEED
+			end
+		end
+		if player.Character then
+			task.spawn(setWalkSpeed, player.Character)
+		end
+		player.CharacterAdded:Connect(setWalkSpeed)
 	end)
 
 	Players.PlayerRemoving:Connect(function(player)

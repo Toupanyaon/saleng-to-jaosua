@@ -1,0 +1,380 @@
+--!strict
+-- Player vehicles: one per player, summoned next to them, driven by sitting in the DriverSeat.
+--   * Summon: SummonVehicle remote (cooldown). Re-summoning moves/rebuilds the same vehicle;
+--     the cargo lives in player data, so nothing is lost.
+--   * Drive: the owner uses the "ขับรถ" prompt; the server seats them and hands physics to their
+--     client (VehicleController drives the constraints). Jumping gets out.
+--   * Load: "เทของขึ้นรถ" moves the bag onto the vehicle.
+--   * Cargo pile on the bed follows how full the vehicle is.
+-- StealService attaches its own prompt to every vehicle through OnSpawned.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Items = require(Shared.Config.Items)
+local Upgrades = require(Shared.Config.Upgrades)
+
+local CargoService = require(script.Parent.CargoService)
+local DataService = require(script.Parent.DataService)
+local PlayerStateService = require(script.Parent.PlayerStateService)
+local VehicleBuilder = require(script.Parent.Parent.Vehicles.VehicleBuilder)
+local Net = require(script.Parent.Parent.Net)
+
+local SUMMON_COOLDOWN = 8
+local PROMPT_RANGE = 10
+local PAINT_COOLDOWN = 0.5
+
+local vehicles: { [Player]: Model } = {}
+local lastSummon: { [Player]: number } = {}
+local lastPaint: { [Player]: number } = {}
+local spawnedCallbacks: { (Player, Model) -> () } = {}
+
+local folder = Workspace:FindFirstChild("Vehicles")
+if not folder then
+	folder = Instance.new("Folder")
+	folder.Name = "Vehicles"
+	folder.Parent = Workspace
+end
+
+local VehicleService = {}
+
+function VehicleService:Get(player: Player): Model?
+	local model = vehicles[player]
+	if model and model.Parent then
+		return model
+	end
+	return nil
+end
+
+-- The player who owns this vehicle model, if any.
+function VehicleService:OwnerOf(model: Instance): Player?
+	for player, vehicle in vehicles do
+		if vehicle == model then
+			return player
+		end
+	end
+	return nil
+end
+
+-- Whether the owner is sitting in their own vehicle.
+function VehicleService:IsDriving(player: Player): boolean
+	local model = VehicleService:Get(player)
+	local seat = model and model:FindFirstChild("DriverSeat")
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	return seat ~= nil and seat:IsA("VehicleSeat") and humanoid ~= nil and seat.Occupant == humanoid
+end
+
+-- Distance from a point to the edge of the player's vehicle (0 when touching), or math.huge.
+function VehicleService:DistanceTo(player: Player, position: Vector3): number
+	local model = VehicleService:Get(player)
+	local chassis = model and model.PrimaryPart
+	if not model or not chassis then
+		return math.huge
+	end
+	return math.max((chassis.Position - position).Magnitude - VehicleBuilder.radius(model), 0)
+end
+
+function VehicleService:OnSpawned(callback: (Player, Model) -> ())
+	table.insert(spawnedCallbacks, callback)
+end
+
+local function paintColor(data: DataService.PlayerData): Color3
+	local rgb = Upgrades.PAINT_COLORS[Upgrades.paintIndex(data.PaintIndex)]
+	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+end
+
+local function updatePile(player: Player, data: DataService.PlayerData)
+	local model = VehicleService:Get(player)
+	if not model then
+		return
+	end
+	local glow = false
+	for _, itemId in data.Cargo do
+		local item = Items.byId[itemId]
+		if item and item.rarity == "Legendary" then
+			glow = true
+			break
+		end
+	end
+	VehicleBuilder.setPile(model, #data.Cargo / Upgrades.vehicle(data.Vehicle).capacity, glow)
+end
+
+local function rootPart(player: Player): BasePart?
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	return if root and root:IsA("BasePart") then root else nil
+end
+
+local function ownerInReach(player: Player, model: Model): boolean
+	local root = rootPart(player)
+	return vehicles[player] == model
+		and root ~= nil
+		and VehicleService:DistanceTo(player, root.Position) <= PROMPT_RANGE + 4
+end
+
+-- Keep the owner's prompts out of the way: "drive" only while the seat is free, "load" only
+-- while the bag holds something and nobody is driving.
+local function refreshPrompts(player: Player)
+	local model = VehicleService:Get(player)
+	local data = DataService:Get(player)
+	if not model or not data then
+		return
+	end
+	local seat = model:FindFirstChild("DriverSeat")
+	local pile = model:FindFirstChild("CargoPile")
+	local drive = seat and seat:FindFirstChild("DrivePrompt")
+	local load = pile and pile:FindFirstChild("LoadPrompt")
+	local occupied = seat ~= nil and seat:IsA("VehicleSeat") and seat.Occupant ~= nil
+	if drive and drive:IsA("ProximityPrompt") then
+		drive.Enabled = not occupied
+	end
+	if load and load:IsA("ProximityPrompt") then
+		load.Enabled = #data.Bag > 0 and not occupied
+	end
+end
+
+local function onSeatChanged(player: Player, model: Model, seat: VehicleSeat)
+	local chassis = model.PrimaryPart
+	if not chassis then
+		return
+	end
+	local occupant = seat.Occupant
+	if occupant then
+		local occupantPlayer = Players:GetPlayerFromCharacter(occupant.Parent)
+		if occupantPlayer ~= player then
+			occupant.Sit = false -- only the owner drives
+			return
+		end
+		chassis:SetNetworkOwner(player)
+	else
+		-- Parked: server takes physics back and holds the vehicle still, facing where it stopped.
+		chassis:SetNetworkOwner(nil)
+		local drive = chassis:FindFirstChild("Drive")
+		local upright = chassis:FindFirstChild("Upright")
+		if drive and drive:IsA("LinearVelocity") then
+			drive.PlaneVelocity = Vector2.zero
+		end
+		if upright and upright:IsA("AlignOrientation") then
+			local _, yaw, _ = chassis.CFrame:ToOrientation()
+			upright.CFrame = CFrame.fromOrientation(0, yaw, 0)
+		end
+	end
+end
+
+local function addPrompts(player: Player, model: Model)
+	local seat = model:FindFirstChild("DriverSeat") :: VehicleSeat
+	local chassis = model.PrimaryPart :: BasePart
+	local pile = model:FindFirstChild("CargoPile") :: BasePart
+
+	local drive = Instance.new("ProximityPrompt")
+	drive.Name = "DrivePrompt"
+	drive.ActionText = "ขับรถ"
+	drive.ObjectText = Upgrades.vehicle(model:GetAttribute("VehicleId") :: string).name
+	drive.HoldDuration = 0
+	drive.MaxActivationDistance = PROMPT_RANGE
+	drive.RequiresLineOfSight = false
+	drive.KeyboardKeyCode = Enum.KeyCode.E
+	drive:SetAttribute("Audience", "Owner")
+	drive.Parent = seat
+	drive.Triggered:Connect(function(who)
+		if who ~= player or not ownerInReach(player, model) then
+			return
+		end
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid.Health > 0 and not seat.Occupant then
+			seat:Sit(humanoid)
+		end
+	end)
+
+	local load = Instance.new("ProximityPrompt")
+	load.Name = "LoadPrompt"
+	load.ActionText = "เทของขึ้นรถ"
+	load.ObjectText = "กระสอบ"
+	load.HoldDuration = 0.4
+	load.MaxActivationDistance = PROMPT_RANGE
+	load.RequiresLineOfSight = false
+	load.KeyboardKeyCode = Enum.KeyCode.R
+	load.UIOffset = Vector2.new(0, -90) -- sits above the drive prompt instead of on top of it
+	load.Enabled = false -- shown only while the bag has something (refreshPrompts)
+	load:SetAttribute("Audience", "Owner")
+	load.Parent = pile
+	load.Triggered:Connect(function(who)
+		if who ~= player or not ownerInReach(player, model) then
+			return
+		end
+		local moved, left = CargoService:LoadBag(player)
+		if moved == 0 and left == 0 then
+			Net.Notify:FireClient(player, "กระสอบว่างเปล่า")
+		elseif moved == 0 then
+			Net.Notify:FireClient(player, "รถเต็มแล้ว! ไปขายของก่อน")
+		elseif left > 0 then
+			Net.Notify:FireClient(
+				player,
+				string.format(
+					"เทขึ้นรถ %d ชิ้น (รถเต็ม เหลือในกระสอบ %d)",
+					moved,
+					left
+				)
+			)
+		else
+			Net.Notify:FireClient(player, string.format("เทขึ้นรถ %d ชิ้น", moved))
+		end
+	end)
+
+	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+		onSeatChanged(player, model, seat)
+		refreshPrompts(player)
+	end)
+	chassis.Destroying:Connect(function()
+		if vehicles[player] == model then
+			vehicles[player] = nil
+		end
+	end)
+end
+
+-- Ground point under `position` (ignoring vehicles and characters), or the position itself.
+local function groundBelow(position: Vector3): Vector3
+	local params = RaycastParams.new()
+	local ignore: { Instance } = { folder :: Instance }
+	for _, other in Players:GetPlayers() do
+		if other.Character then
+			table.insert(ignore, other.Character)
+		end
+	end
+	params.FilterDescendantsInstances = ignore
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local hit = Workspace:Raycast(position + Vector3.new(0, 20, 0), Vector3.new(0, -200, 0), params)
+	return if hit then hit.Position else position
+end
+
+-- Builds (or rebuilds) the player's vehicle. `at` is a ground point and facing; nil = next to
+-- the character.
+local function spawnVehicle(player: Player, at: CFrame?): Model?
+	local data = DataService:Get(player)
+	local root = rootPart(player)
+	if not data or (not at and not root) then
+		return nil
+	end
+
+	local old = VehicleService:Get(player)
+	if old then
+		local seat = old:FindFirstChild("DriverSeat")
+		if seat and seat:IsA("VehicleSeat") and seat.Occupant then
+			seat.Occupant.Sit = false
+		end
+		old:Destroy()
+	end
+
+	local base: CFrame
+	if at then
+		base = at
+	else
+		local rootPartNow = root :: BasePart
+		local _, yaw, _ = rootPartNow.CFrame:ToOrientation()
+		local facing = CFrame.fromOrientation(0, yaw, 0)
+		local beside = rootPartNow.Position + facing.RightVector * 9
+		base = CFrame.new(groundBelow(beside)) * facing
+	end
+
+	local vehicleId = Upgrades.vehicle(data.Vehicle).id
+	local tier = Upgrades.vehicle(vehicleId)
+	-- Chassis center sits half its height above the ground.
+	local probe = VehicleBuilder.build(vehicleId, paintColor(data), CFrame.new())
+	local halfHeight = (probe.PrimaryPart :: BasePart).Size.Y / 2
+	probe:Destroy()
+	local model = VehicleBuilder.build(vehicleId, paintColor(data), base * CFrame.new(0, halfHeight + 0.1, 0))
+	model.Name = player.Name .. "_Vehicle"
+	model:SetAttribute("OwnerUserId", player.UserId)
+	model:SetAttribute("VehicleId", vehicleId)
+	model:SetAttribute("MaxSpeed", tier.maxSpeed)
+	model:SetAttribute("TurnRate", tier.turnRate)
+	model.Parent = folder
+
+	vehicles[player] = model
+	addPrompts(player, model)
+	updatePile(player, data)
+	refreshPrompts(player)
+	for _, callback in spawnedCallbacks do
+		task.spawn(callback, player, model)
+	end
+	return model
+end
+
+-- After an upgrade: rebuild in place if the vehicle is out, so the new model appears.
+function VehicleService:Rebuild(player: Player)
+	local model = VehicleService:Get(player)
+	local chassis = model and model.PrimaryPart
+	if not chassis then
+		return
+	end
+	local _, yaw, _ = chassis.CFrame:ToOrientation()
+	local ground = groundBelow(chassis.Position)
+	spawnVehicle(player, CFrame.new(ground) * CFrame.fromOrientation(0, yaw, 0))
+end
+
+local function onSummon(player: Player)
+	local now = os.clock()
+	if now - (lastSummon[player] or -math.huge) < SUMMON_COOLDOWN then
+		local waitFor = math.ceil(SUMMON_COOLDOWN - (now - (lastSummon[player] or 0)))
+		Net.Notify:FireClient(
+			player,
+			string.format("เรียกรถได้อีกใน %d วินาที", waitFor)
+		)
+		return
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 or humanoid.SeatPart then
+		return
+	end
+	lastSummon[player] = now
+	if spawnVehicle(player, nil) then
+		Net.Notify:FireClient(player, "🛻 รถมาแล้ว! กด E ที่รถเพื่อขับ")
+	end
+end
+
+local function onSetPaint(player: Player, index: unknown)
+	if type(index) ~= "number" or index ~= index then
+		return
+	end
+	local now = os.clock()
+	if now - (lastPaint[player] or 0) < PAINT_COOLDOWN then
+		return
+	end
+	lastPaint[player] = now
+	local data = DataService:Get(player)
+	if not data then
+		return
+	end
+	data.PaintIndex = Upgrades.paintIndex(index)
+	local model = VehicleService:Get(player)
+	if model then
+		VehicleBuilder.repaint(model, paintColor(data))
+	end
+	PlayerStateService:Refresh(player)
+end
+
+function VehicleService:Start()
+	Net.SummonVehicle.OnServerEvent:Connect(onSummon)
+	Net.SetPaint.OnServerEvent:Connect(onSetPaint)
+	PlayerStateService:OnRefresh(updatePile)
+	PlayerStateService:OnRefresh(function(player)
+		refreshPrompts(player)
+	end)
+
+	Players.PlayerRemoving:Connect(function(player)
+		local model = vehicles[player]
+		if model then
+			model:Destroy()
+		end
+		vehicles[player] = nil
+		lastSummon[player] = nil
+		lastPaint[player] = nil
+	end)
+end
+
+return VehicleService

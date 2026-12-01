@@ -68,6 +68,28 @@ n = CargoLogic.sellSelected(bag, { goldBar = -5 }, function()
 end)
 assert(n == 0, "negative counts sell nothing")
 
+-- Selling across bag then vehicle with soldById + subtract.
+local bagItems = { "can", "copperWire" }
+local truckItems = { "can", "can", "can" }
+local want = { can = 3 }
+local fromBag, _, soldFromBag = CargoLogic.sellSelected(bagItems, want, shopPrice)
+local stillWanted = CargoLogic.subtract(want, soldFromBag)
+local fromTruck = CargoLogic.sellSelected(truckItems, stillWanted, shopPrice)
+assert(fromBag == 1 and fromTruck == 2, "one can from the bag, two from the vehicle")
+assert(#truckItems == 1 and #bagItems == 1, "one can stays on the vehicle, the wire stays in the bag")
+assert(next(CargoLogic.subtract({ can = 1 }, { can = 5 })) == nil, "subtract never goes negative")
+
+-- transfer moves what fits.
+local sack = { "a", "b", "c" }
+local truck = { "x" }
+local moved = CargoLogic.transfer(sack, truck, 3)
+assert(moved == 2 and #truck == 3 and #sack == 1 and sack[1] == "c", "only two items fit on the vehicle")
+assert(CargoLogic.transfer({}, truck, 10) == 0, "transferring an empty bag moves nothing")
+
+-- mergeCounts adds per item.
+local merged = CargoLogic.mergeCounts({ can = 1, wire = 2 }, { can = 4 })
+assert(merged.can == 5 and merged.wire == 2, "merged counts should add up")
+
 -- encode/decode round trip, sorted and stable.
 local encoded = CargoLogic.encodeCounts({ "copperWire", "can", "can", "goldBar" })
 assert(encoded == "can:2,copperWire:1,goldBar:1", "unexpected encoding: " .. encoded)

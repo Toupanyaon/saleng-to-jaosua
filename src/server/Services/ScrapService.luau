@@ -136,10 +136,10 @@ local function onDig(player: Player, pile: Pile)
 	if pile.charges <= 0 then
 		return
 	end
-	if CargoService:FreeSpace(player) <= 0 then
+	if CargoService:BagFreeSpace(player) <= 0 then
 		Net.Notify:FireClient(
 			player,
-			"กระสอบเต็มแล้ว! ไปขายที่ร้านรับซื้อของเก่า"
+			"กระสอบเต็มแล้ว! เอาไปเทขึ้นรถ หรือไปขายที่ร้าน"
 		)
 		return
 	end
@@ -152,7 +152,7 @@ local function onDig(player: Player, pile: Pile)
 	if safeContentId then
 		CargoService:MarkFound(player, foundId) -- the safe itself never enters the cargo
 	end
-	CargoService:Add(player, grantId)
+	CargoService:AddToBag(player, grantId)
 	Net.LootFound:FireClient(player, foundId, safeContentId, pile.part.Position)
 
 	local granted = Items.byId[grantId]

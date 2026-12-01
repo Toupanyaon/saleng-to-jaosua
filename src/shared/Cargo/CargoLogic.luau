@@ -50,17 +50,20 @@ end
 
 -- Sells up to `wanted[itemId]` of each item, only where `priceOf` gives a price. Everything else
 -- stays in the cargo, in order. Asking for more than the player has just sells what they have.
--- Returns (items sold, total price of the sold items).
+-- Returns (items sold, total price of the sold items, how many of each item were sold).
+-- Selling from two places (bag first, then vehicle): pass the third result to `subtract` to get
+-- what is still wanted from the second place.
 function CargoLogic.sellSelected(
 	cargo: { string },
 	wanted: { [string]: number },
 	priceOf: (string) -> number?
-): (number, number)
+): (number, number, { [string]: number })
 	local remaining: { [string]: number } = {}
 	for itemId, count in wanted do
 		remaining[itemId] = math.max(math.floor(count), 0)
 	end
 	local kept = {}
+	local soldById: { [string]: number } = {}
 	local sold, total = 0, 0
 	for _, itemId in cargo do
 		local want = remaining[itemId]
@@ -69,6 +72,7 @@ function CargoLogic.sellSelected(
 			sold += 1
 			total += price
 			remaining[itemId] = want - 1
+			soldById[itemId] = (soldById[itemId] or 0) + 1
 		else
 			table.insert(kept, itemId)
 		end
@@ -77,7 +81,38 @@ function CargoLogic.sellSelected(
 	for i, itemId in kept do
 		cargo[i] = itemId
 	end
-	return sold, total
+	return sold, total, soldById
+end
+
+-- wanted minus already-sold counts, never below zero.
+function CargoLogic.subtract(wanted: { [string]: number }, sold: { [string]: number }): { [string]: number }
+	local left: { [string]: number } = {}
+	for itemId, count in wanted do
+		local rest = math.floor(count) - (sold[itemId] or 0)
+		if rest > 0 then
+			left[itemId] = rest
+		end
+	end
+	return left
+end
+
+-- Moves as many items as fit from `from` into `to` (bag -> vehicle). Returns how many moved.
+function CargoLogic.transfer(from: { string }, to: { string }, toCapacity: number): number
+	local moved = 0
+	while #from > 0 and #to < toCapacity do
+		table.insert(to, table.remove(from, 1) :: string)
+		moved += 1
+	end
+	return moved
+end
+
+-- Sums two count tables (bag + vehicle) for display.
+function CargoLogic.mergeCounts(a: { [string]: number }, b: { [string]: number }): { [string]: number }
+	local merged = table.clone(a)
+	for itemId, count in b do
+		merged[itemId] = (merged[itemId] or 0) + count
+	end
+	return merged
 end
 
 function CargoLogic.countById(cargo: { string }): { [string]: number }

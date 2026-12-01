@@ -16,6 +16,7 @@ local Upgrades = require(Shared.Config.Upgrades)
 local CargoService = require(script.Parent.CargoService)
 local DataService = require(script.Parent.DataService)
 local PlayerStateService = require(script.Parent.PlayerStateService)
+local VehicleService = require(script.Parent.VehicleService)
 local Net = require(script.Parent.Parent.Net)
 
 local SHOP_TAG = "ScrapShop"
@@ -24,6 +25,7 @@ local BUY_COOLDOWN = 0.3
 local SELL_COOLDOWN = 0.3
 local MAX_SELL_ENTRIES = 50 -- more distinct item ids than exist = a forged request
 local MAX_SELL_COUNT = 1000
+local VEHICLE_SELL_RANGE = 45 -- the vehicle must be parked this close to the shop to sell its cargo
 
 local lastBuy: { [Player]: number } = {}
 local lastSell: { [Player]: number } = {}
@@ -48,6 +50,11 @@ local function inReach(player: Player, shop: BasePart): boolean
 	return root ~= nil and root:IsA("BasePart") and (root.Position - shop.Position).Magnitude <= reach
 end
 
+-- Whether the player's vehicle is parked near enough for its cargo to be sold here.
+local function vehicleNear(player: Player, shop: BasePart): boolean
+	return VehicleService:DistanceTo(player, shop.Position) <= VEHICLE_SELL_RANGE
+end
+
 -- Prompt at the shop: just open the sell window on that player's screen.
 local function onOpenShop(player: Player, shop: BasePart)
 	if not inReach(player, shop) then
@@ -57,14 +64,15 @@ local function onOpenShop(player: Player, shop: BasePart)
 	if not data then
 		return
 	end
-	if #data.Cargo == 0 then
-		Net.Notify:FireClient(
-			player,
-			"กระสอบว่างเปล่า ไปคุ้ยของมาก่อน"
-		)
+	local includeVehicle = vehicleNear(player, shop)
+	if #data.Bag == 0 and (not includeVehicle or #data.Cargo == 0) then
+		local hint = if #data.Cargo > 0
+			then " (ของบนรถ: ขับรถมาจอดใกล้ร้านก่อน)"
+			else ""
+		Net.Notify:FireClient(player, "ไม่มีของให้ขาย" .. hint)
 		return
 	end
-	Net.OpenShop:FireClient(player, shop, buyerIdOf(shop))
+	Net.OpenShop:FireClient(player, shop, buyerIdOf(shop), includeVehicle)
 end
 
 -- The client says which shop and how many of each item. Everything is re-checked here: the shop
@@ -97,7 +105,7 @@ local function onSellItems(player: Player, shop: unknown, wanted: unknown)
 		end
 	end
 
-	local count, earned = CargoService:SellSelected(player, buyerIdOf(shopPart), clean)
+	local count, earned = CargoService:SellSelected(player, buyerIdOf(shopPart), clean, vehicleNear(player, shopPart))
 	if count == 0 then
 		Net.Notify:FireClient(
 			player,
@@ -154,7 +162,7 @@ local function registerShop(shop: Instance)
 end
 
 local function onBuyUpgrade(player: Player, kind: unknown)
-	if kind ~= "Vehicle" and kind ~= "Tool" then
+	if kind ~= "Vehicle" and kind ~= "Tool" and kind ~= "Bag" then
 		return
 	end
 	local now = os.clock()
@@ -168,7 +176,14 @@ local function onBuyUpgrade(player: Player, kind: unknown)
 		return
 	end
 
-	local nextTier = if kind == "Vehicle" then Upgrades.nextVehicle(data.Vehicle) else Upgrades.nextTool(data.Tool)
+	local nextTier: { id: string, name: string, price: number }?
+	if kind == "Vehicle" then
+		nextTier = Upgrades.nextVehicle(data.Vehicle)
+	elseif kind == "Tool" then
+		nextTier = Upgrades.nextTool(data.Tool)
+	else
+		nextTier = Upgrades.nextBag(data.BagTier)
+	end
 	if not nextTier then
 		Net.Notify:FireClient(player, "อัปเกรดสูงสุดแล้ว")
 		return
@@ -187,10 +202,15 @@ local function onBuyUpgrade(player: Player, kind: unknown)
 	data.Cash -= nextTier.price
 	if kind == "Vehicle" then
 		data.Vehicle = nextTier.id
-	else
+	elseif kind == "Tool" then
 		data.Tool = nextTier.id
+	else
+		data.BagTier = nextTier.id
 	end
 	PlayerStateService:Refresh(player)
+	if kind == "Vehicle" then
+		VehicleService:Rebuild(player) -- swap the model out on the road
+	end
 	Net.Notify:FireClient(player, string.format("ได้ %s แล้ว!", nextTier.name), "Rare")
 end
 

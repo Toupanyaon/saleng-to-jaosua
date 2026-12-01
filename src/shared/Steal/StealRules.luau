@@ -13,8 +13,9 @@ export type Facts = {
 	victimPlaySeconds: number,
 	thiefInSafeZone: boolean,
 	victimInSafeZone: boolean,
-	victimCargoCount: number,
-	thiefFreeSpace: number,
+	victimCargoCount: number, -- items on the victim's vehicle
+	thiefFreeSpace: number, -- free slots in the thief's bag
+	victimDriving: boolean, -- the owner is sitting in the vehicle
 }
 
 local StealRules = {
@@ -40,6 +41,9 @@ function StealRules.check(f: Facts): (boolean, string?)
 	if f.victimPlaySeconds < StealRules.NEWBIE_SECONDS then
 		return false, "ผู้เล่นใหม่ยังโดนขโมยไม่ได้"
 	end
+	if f.victimDriving then
+		return false, "เจ้าของนั่งอยู่บนรถ ขโมยไม่ได้"
+	end
 	if f.thiefInSafeZone or f.victimInSafeZone then
 		return false, "ห้ามขโมยในโซนปลอดภัย"
 	end
@@ -51,7 +55,7 @@ function StealRules.check(f: Facts): (boolean, string?)
 		return false, "คนนี้เพิ่งโดนขโมยไป รอสักพัก"
 	end
 	if f.victimCargoCount <= 0 then
-		return false, "กระสอบเขาว่างเปล่า"
+		return false, "บนรถไม่มีของ"
 	end
 	if f.thiefFreeSpace <= 0 then
 		return false, "กระสอบคุณเต็มแล้ว"

@@ -1,0 +1,374 @@
+--!strict
+-- Builds each vehicle tier from simple parts, in code (blocky cartoon style).
+--
+-- Layout of every model:
+--   Chassis      the one physics body: collides, low friction, holds the drive constraints
+--   DriverSeat   VehicleSeat (CanTouch off: you get in with the prompt, not by bumping it)
+--   CargoPile    grows with how full the vehicle is (VehicleBuilder.setPile)
+--   everything else is decoration welded to the chassis (massless)
+--
+-- Positions in the specs are studs relative to the chassis center; -Z is the front.
+-- The chassis bottom sits on the ground, so wheels are placed with their bottom at that level.
+
+export type Role = "paint" | "dark" | "metal" | "glass" | "light"
+
+type PartSpec = { size: Vector3, pos: Vector3, role: Role, collide: boolean? }
+type WheelSpec = { x: number, z: number, radius: number, width: number }
+type Spec = {
+	chassis: Vector3,
+	parts: { PartSpec },
+	wheels: { WheelSpec },
+	seat: Vector3,
+	bedCenter: Vector3, -- floor center of the cargo area
+	bedSize: Vector2, -- cargo area footprint (X, Z)
+	bedMaxHeight: number,
+}
+
+local COLORS: { [Role]: Color3 } = {
+	dark = Color3.fromRGB(45, 45, 50),
+	metal = Color3.fromRGB(175, 175, 180),
+	glass = Color3.fromRGB(160, 205, 235),
+	light = Color3.fromRGB(255, 240, 190),
+	paint = Color3.new(1, 1, 1), -- replaced by the player's paint
+}
+local WHEEL_COLOR = Color3.fromRGB(25, 25, 28)
+local PILE_COLOR = Color3.fromRGB(140, 110, 75)
+
+local function P(
+	sx: number,
+	sy: number,
+	sz: number,
+	x: number,
+	y: number,
+	z: number,
+	role: Role,
+	collide: boolean?
+): PartSpec
+	return { size = Vector3.new(sx, sy, sz), pos = Vector3.new(x, y, z), role = role, collide = collide }
+end
+
+local function W(x: number, z: number, radius: number, width: number): WheelSpec
+	return { x = x, z = z, radius = radius, width = width }
+end
+
+local SPECS: { [string]: Spec } = {
+	-- ซาเล้งถีบ: pedal tricycle, cargo box in front, rider behind.
+	saleng = {
+		chassis = Vector3.new(4, 0.8, 8),
+		parts = {
+			P(4, 2, 0.3, 0, 1.4, -3.6, "paint", true), -- box front
+			P(0.3, 2, 4, -1.85, 1.4, -1.6, "paint", true), -- box left
+			P(0.3, 2, 4, 1.85, 1.4, -1.6, "paint", true), -- box right
+			P(4, 1.2, 0.3, 0, 1, 0.4, "paint", true), -- box back
+			P(0.3, 2.4, 0.3, 0, 1.6, 1.4, "metal"), -- handlebar post
+			P(2.2, 0.25, 0.25, 0, 2.8, 1.4, "metal"), -- handlebar
+			P(0.4, 0.4, 3, 0, 0.8, 2.6, "dark"), -- frame to rear wheel
+		},
+		wheels = { W(-1.9, -1.6, 1, 0.4), W(1.9, -1.6, 1, 0.4), W(0, 3.3, 1, 0.4) },
+		seat = Vector3.new(0, 1.3, 2.4),
+		bedCenter = Vector3.new(0, 0.4, -1.6),
+		bedSize = Vector2.new(3.2, 3.4),
+		bedMaxHeight = 3,
+	},
+	-- ซาเล้งเครื่อง: motorbike on the left, sidecar cart on the right.
+	motorSaleng = {
+		chassis = Vector3.new(6, 0.8, 7),
+		parts = {
+			P(1.2, 1.4, 4, -1.6, 1.1, 0, "paint", true), -- bike body
+			P(1, 0.4, 1.8, -1.6, 2, 0.8, "dark"), -- bike seat cushion
+			P(0.3, 1.6, 0.3, -1.6, 2.2, -1.7, "metal"), -- fork
+			P(2, 0.25, 0.25, -1.6, 3, -1.7, "metal"), -- handlebar
+			P(0.6, 0.5, 0.3, -1.6, 2.1, -2.1, "light"), -- headlight
+			P(0.3, 1.6, 5, 2.85, 1.2, 0, "paint", true), -- sidecar outer wall
+			P(3, 1.6, 0.3, 1.35, 1.2, -2.35, "paint", true), -- sidecar front
+			P(3, 1.6, 0.3, 1.35, 1.2, 2.35, "paint", true), -- sidecar back
+		},
+		wheels = { W(-1.6, -2.4, 1.1, 0.5), W(-1.6, 2.4, 1.1, 0.5), W(3.1, 0, 0.9, 0.5) },
+		seat = Vector3.new(-1.6, 1.7, 0.8),
+		bedCenter = Vector3.new(1.35, 0.4, 0),
+		bedSize = Vector2.new(2.6, 4.4),
+		bedMaxHeight = 2.8,
+	},
+	-- กระบะ: pickup truck.
+	pickup = {
+		chassis = Vector3.new(6, 1.4, 13),
+		parts = {
+			P(6, 1.4, 2, 0, 1.4, -5.5, "paint", true), -- hood
+			P(6, 3, 4, 0, 2.2, -2.5, "paint", true), -- cab
+			P(5.4, 1.5, 0.2, 0, 2.9, -4.55, "glass"), -- windshield
+			P(0.2, 1.4, 2.6, -3.05, 2.9, -2.6, "glass"), -- left window
+			P(0.2, 1.4, 2.6, 3.05, 2.9, -2.6, "glass"), -- right window
+			P(0.4, 1.6, 6, -2.8, 1.5, 3.3, "paint", true), -- bed left
+			P(0.4, 1.6, 6, 2.8, 1.5, 3.3, "paint", true), -- bed right
+			P(6, 1.6, 0.4, 0, 1.5, 6.3, "paint", true), -- tailgate
+			P(6.2, 0.6, 0.5, 0, 0.6, -6.6, "dark", true), -- front bumper
+			P(1, 0.6, 0.2, -2.2, 1.6, -6.55, "light"), -- headlight L
+			P(1, 0.6, 0.2, 2.2, 1.6, -6.55, "light"), -- headlight R
+		},
+		wheels = { W(-3.1, -4.5, 1.3, 0.8), W(3.1, -4.5, 1.3, 0.8), W(-3.1, 4, 1.3, 0.8), W(3.1, 4, 1.3, 0.8) },
+		seat = Vector3.new(-1.3, 1.4, -2.2),
+		bedCenter = Vector3.new(0, 0.7, 3.3),
+		bedSize = Vector2.new(5, 5.6),
+		bedMaxHeight = 4,
+	},
+	-- หกล้อ: medium truck with a box bed.
+	sixWheeler = {
+		chassis = Vector3.new(7, 1.6, 18),
+		parts = {
+			P(7, 4, 4.5, 0, 2.8, -6.75, "paint", true), -- cab
+			P(6.4, 1.8, 0.2, 0, 3.6, -9.05, "glass"), -- windshield
+			P(0.2, 1.6, 2.8, -3.55, 3.6, -6.8, "glass"),
+			P(0.2, 1.6, 2.8, 3.55, 3.6, -6.8, "glass"),
+			P(0.4, 3, 12.6, -3.3, 2.3, 2.5, "paint", true), -- bed left
+			P(0.4, 3, 12.6, 3.3, 2.3, 2.5, "paint", true), -- bed right
+			P(7, 3, 0.4, 0, 2.3, 8.8, "paint", true), -- bed back
+			P(7, 3, 0.4, 0, 2.3, -4.2, "dark", true), -- bed front
+			P(7.2, 0.7, 0.5, 0, 0.7, -9.2, "dark", true), -- bumper
+			P(1.2, 0.7, 0.2, -2.6, 1.9, -9.1, "light"),
+			P(1.2, 0.7, 0.2, 2.6, 1.9, -9.1, "light"),
+		},
+		wheels = {
+			W(-3.5, -6.5, 1.5, 0.9),
+			W(3.5, -6.5, 1.5, 0.9),
+			W(-3.5, 3.5, 1.5, 0.9),
+			W(3.5, 3.5, 1.5, 0.9),
+			W(-3.5, 6.6, 1.5, 0.9),
+			W(3.5, 6.6, 1.5, 0.9),
+		},
+		seat = Vector3.new(-1.5, 1.6, -6.5),
+		bedCenter = Vector3.new(0, 0.8, 2.3),
+		bedSize = Vector2.new(6, 12.4),
+		bedMaxHeight = 5.5,
+	},
+	-- สิบล้อ: big ten-wheel truck.
+	tenWheeler = {
+		chassis = Vector3.new(8, 1.8, 26),
+		parts = {
+			P(8, 4.6, 5, 0, 3.2, -10.5, "paint", true), -- cab
+			P(7.2, 2, 0.2, 0, 4.2, -13.05, "glass"), -- windshield
+			P(0.2, 1.8, 3, -4.05, 4.2, -10.6, "glass"),
+			P(0.2, 1.8, 3, 4.05, 4.2, -10.6, "glass"),
+			P(0.4, 3.4, 19.6, -3.8, 2.6, 2.6, "paint", true), -- bed left
+			P(0.4, 3.4, 19.6, 3.8, 2.6, 2.6, "paint", true), -- bed right
+			P(8, 3.4, 0.4, 0, 2.6, 12.8, "paint", true), -- bed back
+			P(8, 3.4, 0.4, 0, 2.6, -7.6, "dark", true), -- bed front
+			P(8.2, 0.8, 0.6, 0, 0.8, -13.3, "dark", true), -- bumper
+			P(1.4, 0.8, 0.2, -3, 2.2, -13.15, "light"),
+			P(1.4, 0.8, 0.2, 3, 2.2, -13.15, "light"),
+			P(0.6, 3, 0.6, 3.4, 5.6, -8.4, "metal"), -- exhaust stack
+		},
+		wheels = {
+			W(-4, -10, 1.6, 1),
+			W(4, -10, 1.6, 1),
+			W(-4, 1, 1.6, 1),
+			W(4, 1, 1.6, 1),
+			W(-4, 4.2, 1.6, 1),
+			W(4, 4.2, 1.6, 1),
+			W(-4, 7.4, 1.6, 1),
+			W(4, 7.4, 1.6, 1),
+			W(-4, 10.6, 1.6, 1),
+			W(4, 10.6, 1.6, 1),
+		},
+		seat = Vector3.new(-1.8, 1.9, -10.3),
+		bedCenter = Vector3.new(0, 0.9, 2.6),
+		bedSize = Vector2.new(7, 19.6),
+		bedMaxHeight = 6,
+	},
+}
+
+local VehicleBuilder = {}
+
+function VehicleBuilder.hasSpec(vehicleId: string): boolean
+	return SPECS[vehicleId] ~= nil
+end
+
+local function weldTo(chassis: BasePart, part: BasePart)
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = chassis
+	weld.Part1 = part
+	weld.Parent = part
+end
+
+local function decoration(model: Model, chassis: BasePart, size: Vector3, offset: CFrame): Part
+	local part = Instance.new("Part")
+	part.Size = size
+	part.CFrame = chassis.CFrame * offset
+	part.Massless = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Material = Enum.Material.SmoothPlastic
+	part.Parent = model
+	weldTo(chassis, part)
+	return part
+end
+
+-- Builds the model at `pivot` (chassis center). Unknown ids fall back to the first tier.
+function VehicleBuilder.build(vehicleId: string, paint: Color3, pivot: CFrame): Model
+	local spec = SPECS[vehicleId] or SPECS.saleng
+
+	local model = Instance.new("Model")
+	model.Name = "Vehicle_" .. vehicleId
+
+	local chassis = Instance.new("Part")
+	chassis.Name = "Chassis"
+	chassis.Size = spec.chassis
+	chassis.CFrame = pivot
+	chassis.Color = COLORS.dark
+	chassis.Material = Enum.Material.SmoothPlastic
+	chassis.TopSurface = Enum.SurfaceType.Smooth
+	chassis.BottomSurface = Enum.SurfaceType.Smooth
+	-- Low friction so the drive constraint slides it; elasticity 0 so bumps don't bounce.
+	chassis.CustomPhysicalProperties = PhysicalProperties.new(0.7, 0.05, 0, 100, 1)
+	chassis.Parent = model
+	model.PrimaryPart = chassis
+
+	for _, spec_ in spec.parts do
+		local part = decoration(model, chassis, spec_.size, CFrame.new(spec_.pos))
+		part.CanCollide = spec_.collide == true
+		if spec_.role == "paint" then
+			part.Name = "Paint"
+			part.Color = paint
+		elseif spec_.role == "glass" then
+			part.Color = COLORS.glass
+			part.Transparency = 0.45
+			part.Material = Enum.Material.Glass
+		elseif spec_.role == "light" then
+			part.Color = COLORS.light
+			part.Material = Enum.Material.Neon
+		else
+			part.Color = COLORS[spec_.role]
+		end
+	end
+
+	local bottom = -spec.chassis.Y / 2
+	for _, wheel in spec.wheels do
+		local part = decoration(
+			model,
+			chassis,
+			Vector3.new(wheel.width, wheel.radius * 2, wheel.radius * 2),
+			CFrame.new(wheel.x, bottom + wheel.radius, wheel.z)
+		)
+		part.Name = "Wheel"
+		part.Shape = Enum.PartType.Cylinder
+		part.Color = WHEEL_COLOR
+	end
+
+	local seat = Instance.new("VehicleSeat")
+	seat.Name = "DriverSeat"
+	seat.Size = Vector3.new(2, 0.6, 2)
+	seat.CFrame = chassis.CFrame * CFrame.new(spec.seat)
+	seat.Color = COLORS.dark
+	seat.Massless = true
+	seat.CanTouch = false -- no sitting by bumping into it; the server seats the owner
+	seat.CanCollide = false
+	seat.HeadsUpDisplay = false
+	seat.MaxSpeed = 0
+	seat.Torque = 0
+	seat.TopSurface = Enum.SurfaceType.Smooth
+	seat.Parent = model
+	weldTo(chassis, seat)
+
+	-- Cargo pile: resized by setPile, so it uses a Weld whose C0 can move.
+	local pile = Instance.new("Part")
+	pile.Name = "CargoPile"
+	pile.Color = PILE_COLOR
+	pile.Material = Enum.Material.Ground
+	pile.Massless = true
+	pile.CanCollide = false
+	pile.CanQuery = false
+	pile.Size = Vector3.new(spec.bedSize.X, 0.05, spec.bedSize.Y)
+	pile.Transparency = 1
+	pile.CFrame = chassis.CFrame * CFrame.new(spec.bedCenter)
+	pile.Parent = model
+	local pileWeld = Instance.new("Weld")
+	pileWeld.Name = "PileWeld"
+	pileWeld.Part0 = chassis
+	pileWeld.Part1 = pile
+	pileWeld.C0 = CFrame.new(spec.bedCenter)
+	pileWeld.Parent = pile
+	pile:SetAttribute("BedCenterY", spec.bedCenter.Y)
+	pile:SetAttribute("MaxHeight", spec.bedMaxHeight)
+
+	-- Drive constraints. The driver's client sets their targets while it owns the physics;
+	-- with no driver they hold the vehicle still and upright.
+	local root = Instance.new("Attachment")
+	root.Name = "Root"
+	root.Parent = chassis
+
+	local linear = Instance.new("LinearVelocity")
+	linear.Name = "Drive"
+	linear.Attachment0 = root
+	linear.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
+	linear.PrimaryTangentAxis = Vector3.xAxis
+	linear.SecondaryTangentAxis = Vector3.zAxis
+	linear.RelativeTo = Enum.ActuatorRelativeTo.World
+	linear.PlaneVelocity = Vector2.zero
+	linear.MaxForce = math.max(chassis:GetMass(), 1) * 160
+	linear.Parent = chassis
+
+	local align = Instance.new("AlignOrientation")
+	align.Name = "Upright"
+	align.Mode = Enum.OrientationAlignmentMode.OneAttachment
+	align.Attachment0 = root
+	align.Responsiveness = 25
+	align.MaxTorque = math.huge
+	local _, yaw, _ = pivot:ToOrientation()
+	align.CFrame = CFrame.fromOrientation(0, yaw, 0)
+	align.Parent = chassis
+
+	return model
+end
+
+-- Shows the cargo as a pile on the bed: `fraction` 0..1 of the vehicle's capacity.
+-- `glow` adds a golden light when the cargo holds something legendary.
+function VehicleBuilder.setPile(model: Model, fraction: number, glow: boolean)
+	local pile = model:FindFirstChild("CargoPile")
+	local weld = pile and pile:FindFirstChild("PileWeld")
+	if not pile or not pile:IsA("BasePart") or not weld or not weld:IsA("Weld") then
+		return
+	end
+	local maxHeight = pile:GetAttribute("MaxHeight")
+	local bedY = pile:GetAttribute("BedCenterY")
+	if type(maxHeight) ~= "number" or type(bedY) ~= "number" then
+		return
+	end
+	local f = math.clamp(fraction, 0, 1)
+	local height = math.max(maxHeight * f, 0.05)
+	pile.Size = Vector3.new(pile.Size.X, height, pile.Size.Z)
+	pile.Transparency = if f <= 0 then 1 else 0
+	local c0 = weld.C0
+	weld.C0 = CFrame.new(c0.Position.X, bedY + height / 2, c0.Position.Z)
+
+	local light = pile:FindFirstChildOfClass("PointLight")
+	if glow and not light then
+		local newLight = Instance.new("PointLight")
+		newLight.Color = Color3.fromRGB(255, 210, 80)
+		newLight.Range = 14
+		newLight.Brightness = 3
+		newLight.Parent = pile
+	elseif not glow and light then
+		light:Destroy()
+	end
+end
+
+-- The vehicle's paint parts take a new color.
+function VehicleBuilder.repaint(model: Model, paint: Color3)
+	for _, part in model:GetChildren() do
+		if part:IsA("BasePart") and part.Name == "Paint" then
+			part.Color = paint
+		end
+	end
+end
+
+-- Half the chassis length along the ground (for "how far from the vehicle" checks).
+function VehicleBuilder.radius(model: Model): number
+	local chassis = model.PrimaryPart
+	if not chassis then
+		return 0
+	end
+	return math.max(chassis.Size.X, chassis.Size.Z) / 2
+end
+
+return VehicleBuilder

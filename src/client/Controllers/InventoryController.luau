@@ -1,6 +1,7 @@
 --!strict
 -- The "กระสอบ" window, centered on screen: a grid of item tiles and, for the selected item, its
--- details and every shop that buys it. Reads the CargoItems attribute. Display only.
+-- details and every shop that buys it. Shows the bag (carried) and the vehicle cargo together.
+-- Reads the BagItems / CargoItems attributes. Display only.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29,9 +30,14 @@ local detail: ScrollingFrame
 local emptyLabel: TextLabel
 local selectedId: string? = nil
 
-local function currentCounts(): { [string]: number }
-	local encoded = player:GetAttribute("CargoItems")
+local function decodeAttr(name: string): { [string]: number }
+	local encoded = player:GetAttribute(name)
 	return CargoLogic.decodeCounts(if type(encoded) == "string" then encoded else "")
+end
+
+local function numberAttr(name: string): number
+	local value = player:GetAttribute(name)
+	return if type(value) == "number" then value else 0
 end
 
 local function text(props: { [string]: any }, parent: Instance): TextLabel
@@ -48,7 +54,7 @@ local function text(props: { [string]: any }, parent: Instance): TextLabel
 	return l
 end
 
-local function showDetail(itemId: string?, count: number)
+local function showDetail(itemId: string?, inBag: number, onVehicle: number)
 	Window.clearContent(detail)
 	local item = itemId and Items.byId[itemId]
 	if not item then
@@ -65,7 +71,7 @@ local function showDetail(itemId: string?, count: number)
 	Window.line(detail, item.name, { color = color, size = 22 })
 	Window.line(
 		detail,
-		string.format("%s  ·  มี %d ชิ้น", Items.RARITY_NAME[item.rarity], count),
+		string.format("%s  ·  🎒 %d  🛻 %d", Items.RARITY_NAME[item.rarity], inBag, onVehicle),
 		{ color = color, size = 16, bold = false }
 	)
 	Window.line(
@@ -110,12 +116,10 @@ local function refresh()
 	if not window.frame.Visible then
 		return
 	end
-	local counts = currentCounts()
+	local bag = decodeAttr("BagItems")
+	local vehicle = decodeAttr("CargoItems")
+	local counts = CargoLogic.mergeCounts(bag, vehicle)
 	local ids = ItemTile.sortedIds(counts)
-	local total = 0
-	for _, itemId in ids do
-		total += counts[itemId]
-	end
 	if selectedId and not counts[selectedId] then
 		selectedId = nil
 	end
@@ -124,6 +128,7 @@ local function refresh()
 	for i, itemId in ids do
 		local tile = ItemTile.create(Items.byId[itemId], {
 			count = counts[itemId],
+			footer = string.format("🎒%d  🛻%d", bag[itemId] or 0, vehicle[itemId] or 0),
 			selected = itemId == selectedId,
 			order = i,
 		}, grid)
@@ -133,11 +138,19 @@ local function refresh()
 		end)
 	end
 
-	local capacity = player:GetAttribute("CargoCapacity")
-	window.title.Text =
-		string.format("🎒 กระสอบ  %d/%d", total, if type(capacity) == "number" then capacity else 0)
+	window.title.Text = string.format(
+		"🎒 กระสอบ %d/%d   🛻 บนรถ %d/%d",
+		numberAttr("BagCount"),
+		numberAttr("BagCapacity"),
+		numberAttr("CargoCount"),
+		numberAttr("CargoCapacity")
+	)
 	emptyLabel.Visible = #ids == 0
-	showDetail(selectedId, if selectedId then counts[selectedId] else 0)
+	showDetail(
+		selectedId,
+		if selectedId then bag[selectedId] or 0 else 0,
+		if selectedId then vehicle[selectedId] or 0 else 0
+	)
 end
 
 function InventoryController.Open()
@@ -192,8 +205,9 @@ function InventoryController:Init()
 end
 
 function InventoryController:Start()
-	player:GetAttributeChangedSignal("CargoItems"):Connect(refresh)
-	player:GetAttributeChangedSignal("CargoCapacity"):Connect(refresh)
+	for _, name in { "BagItems", "CargoItems", "BagCapacity", "CargoCapacity" } do
+		player:GetAttributeChangedSignal(name):Connect(refresh)
+	end
 end
 
 return InventoryController

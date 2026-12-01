@@ -43,12 +43,19 @@ local sellAllButton: TextButton
 
 local currentShop: BasePart? = nil
 local currentBuyerId: string? = nil
+local includeVehicle = false
 local selectedId: string? = nil
 local quantity = 1
 
-local function counts(): { [string]: number }
-	local encoded = player:GetAttribute("CargoItems")
+-- What can be sold here: the bag, plus the vehicle cargo when it is parked near the shop.
+local function decodeAttr(name: string): { [string]: number }
+	local encoded = player:GetAttribute(name)
 	return CargoLogic.decodeCounts(if type(encoded) == "string" then encoded else "")
+end
+
+local function counts(): { [string]: number }
+	local bag = decodeAttr("BagItems")
+	return if includeVehicle then CargoLogic.mergeCounts(bag, decodeAttr("CargoItems")) else bag
 end
 
 -- Price per item at this shop before bonuses, or nil if refused.
@@ -137,16 +144,19 @@ local function close()
 	selectedId = nil
 end
 
-local function open(shop: BasePart, buyerId: string)
+local function open(shop: BasePart, buyerId: string, withVehicle: boolean)
 	local buyer = Buyers.byId[buyerId]
 	if not buyer then
 		return
 	end
 	currentShop = shop
 	currentBuyerId = buyerId
+	includeVehicle = withVehicle
 	selectedId = nil
 	quantity = 1
-	window.title.Text = "🏪 " .. buyer.name
+	window.title.Text = "🏪 "
+		.. buyer.name
+		.. (if withVehicle then "  (รวมของบนรถ)" else "  (เฉพาะกระสอบ)")
 	Window.open(window)
 	refresh()
 end
@@ -248,12 +258,13 @@ function ShopController:Init()
 end
 
 function ShopController:Start()
-	OpenShop.OnClientEvent:Connect(function(shop: unknown, buyerId: unknown)
+	OpenShop.OnClientEvent:Connect(function(shop: unknown, buyerId: unknown, withVehicle: unknown)
 		if typeof(shop) == "Instance" and (shop :: Instance):IsA("BasePart") and type(buyerId) == "string" then
-			open(shop :: BasePart, buyerId)
+			open(shop :: BasePart, buyerId, withVehicle == true)
 		end
 	end)
 	player:GetAttributeChangedSignal("CargoItems"):Connect(refresh)
+	player:GetAttributeChangedSignal("BagItems"):Connect(refresh)
 
 	-- Walking away (or the shop disappearing) closes the window.
 	local elapsed = 0

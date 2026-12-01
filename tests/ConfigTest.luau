@@ -64,6 +64,19 @@ for i = 2, #vehicles do
 	assert(vehicles[i].price > vehicles[i - 1].price, "vehicle prices must increase: " .. vehicles[i].id)
 	assert(vehicles[i].capacity > vehicles[i - 1].capacity, "vehicle capacity must increase: " .. vehicles[i].id)
 end
+for i = 2, #vehicles do
+	assert(vehicles[i].maxSpeed > vehicles[i - 1].maxSpeed, "vehicle speed must increase: " .. vehicles[i].id)
+end
+local bags = Upgrades.bags
+assert(bags[1].price == 0, "first bag must be free")
+for i = 2, #bags do
+	assert(bags[i].price > bags[i - 1].price, "bag prices must increase: " .. bags[i].id)
+	assert(bags[i].capacity > bags[i - 1].capacity, "bag capacity must increase: " .. bags[i].id)
+end
+assert(Upgrades.nextBag("sack").id == "bigSack", "next after sack should be bigSack")
+assert(Upgrades.paintIndex(99) == 1 and Upgrades.paintIndex(3) == 3, "paint index must clamp to the palette")
+assert(#Upgrades.PAINT_COLORS == 8, "eight free paint colors")
+
 local tools = Upgrades.tools
 assert(tools[1].price == 0, "first tool must be free")
 for i = 2, #tools do

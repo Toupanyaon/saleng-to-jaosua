@@ -8,7 +8,10 @@ local ProfileStore = require(script.Parent.Parent.Packages.ProfileStore)
 
 export type PlayerData = {
 	Cash: number,
-	Cargo: { string },
+	Cargo: { string }, -- on the vehicle (older saves: this was the only cargo)
+	Bag: { string }, -- carried on foot; digs land here
+	BagTier: string,
+	PaintIndex: number,
 	Vehicle: string,
 	Tool: string,
 	Pity: { [string]: number },
@@ -23,6 +26,9 @@ export type PlayerData = {
 local TEMPLATE: PlayerData = {
 	Cash = 0,
 	Cargo = {},
+	Bag = {},
+	BagTier = "sack",
+	PaintIndex = 1,
 	Vehicle = "saleng",
 	Tool = "hands",
 	Pity = {},

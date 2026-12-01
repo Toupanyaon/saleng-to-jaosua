@@ -2,7 +2,9 @@
 -- Creates every RemoteEvent once, in ReplicatedStorage.Remotes. Server code requires this module;
 -- client code waits for the instances by name.
 --
---   BuyUpgrade  client -> server  (kind: "Vehicle" | "Tool")      server picks the tier and price
+--   BuyUpgrade  client -> server  (kind: "Vehicle" | "Tool" | "Bag")  server picks the tier and price
+--   SummonVehicle client -> server ()                              spawn your vehicle next to you
+--   SetPaint    client -> server  (index 1..8)                     free vehicle paint
 --   LootFound   server -> client  (itemId, safeContentId?, position)
 --   Notify      server -> client  (text, rarity?)                  toast message
 --   OpenShop    server -> client  (shop: BasePart, buyerId)        open the sell window
@@ -35,4 +37,6 @@ return {
 	Notify = event("Notify"),
 	OpenShop = event("OpenShop"),
 	SellItems = event("SellItems"),
+	SummonVehicle = event("SummonVehicle"),
+	SetPaint = event("SetPaint"),
 }

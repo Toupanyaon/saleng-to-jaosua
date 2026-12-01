@@ -14,6 +14,7 @@ local function facts(overrides: { [string]: any }): StealRules.Facts
 		victimInSafeZone = false,
 		victimCargoCount = 5,
 		thiefFreeSpace = 5,
+		victimDriving = false,
 	}
 	for key, value in overrides do
 		base[key] = value
@@ -44,7 +45,8 @@ expectAllowed(facts({ thiefLastSteal = 1000 - StealRules.THIEF_COOLDOWN }), "coo
 expectBlocked(facts({ victimProtectedUntil = 1010 }), "victim protected")
 expectAllowed(facts({ victimProtectedUntil = 1000 }), "protection just ended")
 expectBlocked(facts({ victimCargoCount = 0 }), "victim cargo empty")
-expectBlocked(facts({ thiefFreeSpace = 0 }), "thief cargo full")
+expectBlocked(facts({ thiefFreeSpace = 0 }), "thief bag full")
+expectBlocked(facts({ victimDriving = true }), "owner sitting in the vehicle")
 
 local _, cooldownReason = StealRules.check(facts({ thiefLastSteal = 995 }))
 assert(
