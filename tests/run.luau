@@ -8,6 +8,7 @@ local suites = {
 	"ConfigTest",
 	"CargoLogicTest",
 	"StealRulesTest",
+	"BuyersTest",
 	"BalanceTest",
 }
 

@@ -1,0 +1,94 @@
+--!strict
+-- Who buys what. Each shop in the map has a BuyerId attribute pointing at one of these.
+-- prices[itemId] is a factor of the item's base value (1 = full price). An item missing from a
+-- buyer's list is refused there and stays in the cargo.
+-- Rarer goods sell only at shops farther from spawn, so carrying them is a risk (stealing).
+-- Pure data + helpers (no Roblox APIs, no requires) so Lune can test it.
+
+export type Buyer = {
+	id: string,
+	name: string,
+	tagline: string, -- one line shown on the shop sign
+	prices: { [string]: number },
+}
+
+local byId: { [string]: Buyer } = {
+	scrapShop = {
+		id = "scrapShop",
+		name = "ร้านรับซื้อของเก่า",
+		tagline = "รับขวด กระป๋อง กระดาษ เหล็ก ทองแดง",
+		prices = {
+			plasticBottle = 1,
+			can = 1,
+			newspaper = 1,
+			cardboard = 1,
+			glassBottle = 1,
+			emptyPaper = 1,
+			copperWire = 1,
+			steelBar = 1,
+			carBattery = 1,
+			-- Electronics only as scrap metal: sells here, but for a quarter of the price.
+			oldFan = 0.25,
+			crtTv = 0.25,
+			oldBicycle = 0.25,
+		},
+	},
+	repairShop = {
+		id = "repairShop",
+		name = "ร้านซ่อมเครื่องใช้ไฟฟ้า",
+		tagline = "รับพัดลม ทีวี แบตรถ สายไฟ ราคาดี",
+		prices = {
+			oldFan = 1.2,
+			crtTv = 1.2,
+			carBattery = 1.2,
+			copperWire = 1.1,
+		},
+	},
+	antiqueShop = {
+		id = "antiqueShop",
+		name = "ร้านของเก่าโบราณ",
+		tagline = "รับนาฬิกา แจกัน จักรยานเก่า ธนบัตรเก่า",
+		prices = {
+			antiqueClock = 1,
+			celadonVase = 1,
+			oldBanknotes = 1,
+			oldBicycle = 1.2,
+			oldFan = 0.8,
+		},
+	},
+	goldShop = {
+		id = "goldShop",
+		name = "ร้านทอง",
+		tagline = "รับซื้อทองเท่านั้น",
+		prices = {
+			goldNecklace = 1,
+			goldBar = 1,
+		},
+	},
+}
+
+local Buyers = {
+	byId = byId,
+	order = { "scrapShop", "repairShop", "antiqueShop", "goldShop" },
+	DEFAULT_ID = "scrapShop", -- shops without a BuyerId attribute, and the auto-sell pass
+}
+
+-- Price factor at this buyer, or nil if the buyer refuses the item.
+function Buyers.factor(buyerId: string, itemId: string): number?
+	local buyer = byId[buyerId]
+	return buyer and buyer.prices[itemId]
+end
+
+-- The buyer that pays the most for this item, and its factor. Ties go to the earlier shop in `order`.
+function Buyers.bestFor(itemId: string): (string?, number?)
+	local bestId, bestFactor = nil, nil
+	for _, buyerId in Buyers.order do
+		local factor = byId[buyerId].prices[itemId]
+		if factor and (bestFactor == nil or factor > bestFactor) then
+			bestId, bestFactor = buyerId, factor
+		end
+	end
+	return bestId, bestFactor
+end
+
+return Buyers

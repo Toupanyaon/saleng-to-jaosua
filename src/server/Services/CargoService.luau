@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Buyers = require(Shared.Config.Buyers)
 local CargoLogic = require(Shared.Cargo.CargoLogic)
 local Items = require(Shared.Config.Items)
 local NumberFormat = require(Shared.Economy.NumberFormat)
@@ -20,11 +21,6 @@ local function rand(): number
 	return rng:NextNumber()
 end
 
-local function valueOf(itemId: string): number?
-	local item = Items.byId[itemId]
-	return item and item.value
-end
-
 local CargoService = {}
 
 function CargoService:FreeSpace(player: Player): number
@@ -35,19 +31,22 @@ function CargoService:FreeSpace(player: Player): number
 	return CargoLogic.freeSpace(data.Cargo, Upgrades.vehicle(data.Vehicle).capacity)
 end
 
--- Sells everything in the cargo. Returns (items sold, cash earned).
-function CargoService:SellAll(player: Player): (number, number)
+-- Sells everything this buyer accepts (Config/Buyers). Refused items stay in the cargo.
+-- Returns (items sold, cash earned, items refused).
+function CargoService:SellTo(player: Player, buyerId: string): (number, number, number)
 	local data = DataService:Get(player)
 	if not data or #data.Cargo == 0 then
-		return 0, 0
+		return 0, 0, 0
 	end
-	local count = #data.Cargo
-	local base = CargoLogic.totalValue(data.Cargo, valueOf)
+	local sold, base = CargoLogic.sellAccepted(data.Cargo, function(itemId)
+		local factor = Buyers.factor(buyerId, itemId)
+		local item = Items.byId[itemId]
+		return if factor and item then item.value * factor else nil
+	end)
 	local earned = math.floor(base * BonusService:Compute(player, "cash"))
 	data.Cash += earned
-	table.clear(data.Cargo)
 	PlayerStateService:Refresh(player)
-	return count, earned
+	return sold, earned, #data.Cargo
 end
 
 -- Adds one item to the cargo. Returns false if the cargo is full or the item is unknown.
@@ -63,15 +62,18 @@ function CargoService:Add(player: Player, itemId: string): boolean
 	data.Index[itemId] = true
 
 	if #data.Cargo >= capacity and BonusService:Owns(player, "autoSell") then
-		local count, earned = CargoService:SellAll(player)
-		Net.Notify:FireClient(
-			player,
-			string.format(
-				"ขายอัตโนมัติ %d ชิ้น ได้ ฿%s",
-				count,
-				NumberFormat.short(earned)
+		-- Auto-sell uses the spawn shop's prices; rare goods it refuses stay for a real trip.
+		local count, earned = CargoService:SellTo(player, Buyers.DEFAULT_ID)
+		if count > 0 then
+			Net.Notify:FireClient(
+				player,
+				string.format(
+					"ขายอัตโนมัติ %d ชิ้น ได้ ฿%s",
+					count,
+					NumberFormat.short(earned)
+				)
 			)
-		)
+		end
 	else
 		PlayerStateService:Refresh(player)
 	end

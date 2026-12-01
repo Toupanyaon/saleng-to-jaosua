@@ -55,13 +55,24 @@ function DevMapService:Start()
 		spawn.Parent = folder
 	end
 
-	local shop = part({
-		Name = "ScrapShop",
-		Size = Vector3.new(14, 7, 8),
-		Position = Vector3.new(0, 3.5, -30),
-		Color = Color3.fromRGB(60, 160, 90),
-	}, folder)
-	CollectionService:AddTag(shop, "ScrapShop")
+	-- One shop per buyer, farther from spawn the rarer the goods it takes (see Config/Buyers).
+	local shops: { { string | Vector3 | Color3 } } = {
+		{ "scrapShop", Vector3.new(0, 3.5, -30), Color3.fromRGB(60, 160, 90) },
+		{ "repairShop", Vector3.new(110, 3.5, 30), Color3.fromRGB(60, 120, 200) },
+		{ "antiqueShop", Vector3.new(-160, 3.5, 180), Color3.fromRGB(150, 90, 50) },
+		{ "goldShop", Vector3.new(200, 3.5, 270), Color3.fromRGB(230, 180, 40) },
+	}
+	for _, entry in shops do
+		local buyerId = entry[1] :: string
+		local shop = part({
+			Name = "Shop_" .. buyerId,
+			Size = Vector3.new(14, 7, 8),
+			Position = entry[2] :: Vector3,
+			Color = entry[3] :: Color3,
+		}, folder)
+		shop:SetAttribute("BuyerId", buyerId)
+		CollectionService:AddTag(shop, "ScrapShop")
+	end
 
 	local safeZone = part({
 		Name = "SafeZone",

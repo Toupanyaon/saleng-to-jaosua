@@ -27,6 +27,59 @@ function CargoLogic.totalValue(cargo: { string }, valueOf: (string) -> number?):
 	return total
 end
 
+-- Sells only the items `priceOf` accepts (non-nil price) and keeps the rest, in their order.
+-- Returns (items sold, total price of the sold items).
+function CargoLogic.sellAccepted(cargo: { string }, priceOf: (string) -> number?): (number, number)
+	local kept = {}
+	local sold, total = 0, 0
+	for _, itemId in cargo do
+		local price = priceOf(itemId)
+		if price then
+			sold += 1
+			total += price
+		else
+			table.insert(kept, itemId)
+		end
+	end
+	table.clear(cargo)
+	for i, itemId in kept do
+		cargo[i] = itemId
+	end
+	return sold, total
+end
+
+function CargoLogic.countById(cargo: { string }): { [string]: number }
+	local counts: { [string]: number } = {}
+	for _, itemId in cargo do
+		counts[itemId] = (counts[itemId] or 0) + 1
+	end
+	return counts
+end
+
+-- Compact text for a Player attribute: "can:3,copperWire:1" (sorted, so it only changes when the
+-- contents change). Item ids never contain ":" or ",".
+function CargoLogic.encodeCounts(cargo: { string }): string
+	local counts = CargoLogic.countById(cargo)
+	local ids = {}
+	for itemId in counts do
+		table.insert(ids, itemId)
+	end
+	table.sort(ids)
+	local parts = table.create(#ids)
+	for i, itemId in ids do
+		parts[i] = itemId .. ":" .. counts[itemId]
+	end
+	return table.concat(parts, ",")
+end
+
+function CargoLogic.decodeCounts(text: string): { [string]: number }
+	local counts: { [string]: number } = {}
+	for itemId, count in string.gmatch(text, "([^:,]+):(%d+)") do
+		counts[itemId] = tonumber(count) :: number
+	end
+	return counts
+end
+
 -- Removes one random item and returns its id, or nil if the cargo is empty.
 function CargoLogic.takeRandom(cargo: { string }, rand: () -> number): string?
 	local count = #cargo

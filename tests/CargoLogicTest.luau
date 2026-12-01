@@ -36,4 +36,25 @@ assert(CargoLogic.takeRandom(cargo, function()
 	return 0.5
 end) == nil, "taking from empty cargo returns nil")
 
+-- sellAccepted sells only what the buyer takes and keeps the rest in order.
+local mixed = { "can", "goldNecklace", "copperWire", "goldNecklace", "can" }
+local prices: { [string]: number } = { can = 3, copperWire = 25 }
+local soldCount, earned = CargoLogic.sellAccepted(mixed, function(id)
+	return prices[id]
+end)
+assert(soldCount == 3 and earned == 31, string.format("expected 3 sold for 31, got %d for %d", soldCount, earned))
+assert(#mixed == 2 and mixed[1] == "goldNecklace" and mixed[2] == "goldNecklace", "refused items stay in cargo")
+local none, zero = CargoLogic.sellAccepted(mixed, function()
+	return nil
+end)
+assert(none == 0 and zero == 0 and #mixed == 2, "a buyer that refuses everything sells nothing")
+
+-- encode/decode round trip, sorted and stable.
+local encoded = CargoLogic.encodeCounts({ "copperWire", "can", "can", "goldBar" })
+assert(encoded == "can:2,copperWire:1,goldBar:1", "unexpected encoding: " .. encoded)
+local decoded = CargoLogic.decodeCounts(encoded)
+assert(decoded.can == 2 and decoded.copperWire == 1 and decoded.goldBar == 1, "decode should restore counts")
+assert(CargoLogic.encodeCounts({}) == "", "empty cargo encodes to an empty string")
+assert(next(CargoLogic.decodeCounts("")) == nil, "empty string decodes to no items")
+
 return nil
