@@ -8,7 +8,8 @@ export type Entry = { id: string, weight: number, luckScaled: boolean? }
 export type PileDef = {
 	name: string,
 	maxCharges: number, -- digs before the pile is empty
-	regenSeconds: number, -- seconds to restore one charge; 0 = never (event piles)
+	regenSeconds: number, -- seconds to restore one charge while partly dug; 0 = never (event piles)
+	respawnSeconds: number, -- an emptied pile vanishes and returns full after this; event piles are destroyed instead
 	entries: { Entry },
 }
 
@@ -17,6 +18,7 @@ local piles: { [string]: PileDef } = {
 		name = "กองขยะบ้าน",
 		maxCharges = 10,
 		regenSeconds = 6,
+		respawnSeconds = 30,
 		entries = {
 			{ id = "plasticBottle", weight = 30 },
 			{ id = "can", weight = 25 },
@@ -35,6 +37,7 @@ local piles: { [string]: PileDef } = {
 		name = "กองขยะตลาด",
 		maxCharges = 10,
 		regenSeconds = 6,
+		respawnSeconds = 30,
 		entries = {
 			{ id = "can", weight = 20 },
 			{ id = "glassBottle", weight = 20 },
@@ -53,6 +56,7 @@ local piles: { [string]: PileDef } = {
 		name = "กองซากเครื่องใช้ไฟฟ้า",
 		maxCharges = 10,
 		regenSeconds = 6,
+		respawnSeconds = 30,
 		entries = {
 			{ id = "plasticBottle", weight = 15 },
 			{ id = "can", weight = 15 },
@@ -71,6 +75,7 @@ local piles: { [string]: PileDef } = {
 		name = "กองจากรถขยะ",
 		maxCharges = 40,
 		regenSeconds = 0,
+		respawnSeconds = 0,
 		entries = {
 			{ id = "cardboard", weight = 15 },
 			{ id = "glassBottle", weight = 15 },

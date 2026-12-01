@@ -36,6 +36,25 @@ function DevMapService:Start()
 	folder.Name = "PlaceholderMap"
 	folder.Parent = Workspace
 
+	-- A place built straight from Rojo has an empty Workspace: give players ground and a spawn.
+	if not Workspace:FindFirstChild("Baseplate") then
+		part({
+			Name = "Baseplate",
+			Size = Vector3.new(600, 2, 600),
+			Position = Vector3.new(0, -1, 40),
+			Color = Color3.fromRGB(95, 110, 85),
+			Material = Enum.Material.Asphalt,
+		}, folder)
+	end
+	if not Workspace:FindFirstChildWhichIsA("SpawnLocation", true) then
+		local spawn = Instance.new("SpawnLocation")
+		spawn.Anchored = true
+		spawn.Size = Vector3.new(8, 1, 8)
+		spawn.Position = Vector3.new(0, 0.5, 0)
+		spawn.Duration = 0 -- no force field: the safe zone already protects new spawns
+		spawn.Parent = folder
+	end
+
 	local shop = part({
 		Name = "ScrapShop",
 		Size = Vector3.new(14, 7, 8),

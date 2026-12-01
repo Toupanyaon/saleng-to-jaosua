@@ -29,6 +29,9 @@ end
 for pileType, pile in LootTables.piles do
 	checkEntries("pile " .. pileType, pile.entries)
 	assert(pile.maxCharges > 0, pileType .. ": maxCharges must be > 0")
+	if pileType ~= LootTables.EVENT_PILE_TYPE then
+		assert(pile.respawnSeconds > 0, pileType .. ": a map pile needs respawnSeconds > 0 or it never comes back")
+	end
 end
 checkEntries("safe", LootTables.safe)
 

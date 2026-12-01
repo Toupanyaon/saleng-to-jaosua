@@ -1,14 +1,46 @@
 --!strict
 -- Local-only prompt tweaks:
---   * dig prompts show this player's own tool time (the server enforces the real cooldown)
+--   * dig prompts use this player's own tool time, so a better tool means a shorter full hold
+--     (the server enforces the real cooldown)
 --   * the player's own StealPrompt is hidden, so nobody sees "steal from yourself"
+--
+-- The hold time must be set before a prompt appears: the default prompt UI reads HoldDuration
+-- when it is shown, and a later change makes the bar finish only part-way.
 
 local Players = game:GetService("Players")
-local ProximityPromptService = game:GetService("ProximityPromptService")
+local Workspace = game:GetService("Workspace")
 
 local player = Players.LocalPlayer
 
+local DIG_PROMPT_NAME = "DigPrompt"
+
 local PromptController = {}
+
+local digPrompts: { [ProximityPrompt]: boolean } = {}
+
+local function currentDigTime(): number?
+	local digTime = player:GetAttribute("DigTime")
+	return if type(digTime) == "number" then digTime else nil
+end
+
+local function applyDigTime(prompt: ProximityPrompt)
+	local digTime = currentDigTime()
+	if digTime and prompt.HoldDuration ~= digTime then
+		prompt.HoldDuration = digTime
+	end
+end
+
+local function track(instance: Instance)
+	if instance:IsA("ProximityPrompt") and instance.Name == DIG_PROMPT_NAME and not digPrompts[instance] then
+		digPrompts[instance] = true
+		applyDigTime(instance)
+		instance.AncestryChanged:Connect(function(_, parent)
+			if parent == nil then
+				digPrompts[instance] = nil
+			end
+		end)
+	end
+end
 
 local function hideOwnStealPrompt(character: Model)
 	local root = character:WaitForChild("HumanoidRootPart", 10)
@@ -26,12 +58,14 @@ local function hideOwnStealPrompt(character: Model)
 end
 
 function PromptController:Start()
-	ProximityPromptService.PromptShown:Connect(function(prompt)
-		if prompt.Name == "DigPrompt" then
-			local digTime = player:GetAttribute("DigTime")
-			if type(digTime) == "number" then
-				prompt.HoldDuration = digTime
-			end
+	for _, descendant in Workspace:GetDescendants() do
+		track(descendant)
+	end
+	Workspace.DescendantAdded:Connect(track) -- new piles, e.g. garbage-truck events
+
+	player:GetAttributeChangedSignal("DigTime"):Connect(function()
+		for prompt in digPrompts do
+			applyDigTime(prompt)
 		end
 	end)
 

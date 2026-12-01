@@ -35,6 +35,10 @@ type Pile = {
 	maxCharges: number,
 	regenSeconds: number,
 	regenElapsed: number,
+	respawnSeconds: number,
+	depleted: boolean, -- emptied and hidden, waiting to respawn
+	shownTransparency: number,
+	shownCanCollide: boolean,
 	prompt: ProximityPrompt,
 	isEvent: boolean,
 }
@@ -53,6 +57,25 @@ local function updatePrompt(pile: Pile)
 	local def = LootTables.piles[pile.pileType]
 	pile.prompt.ObjectText = string.format("%s (%d/%d)", def.name, pile.charges, pile.maxCharges)
 	pile.prompt.Enabled = pile.charges > 0
+end
+
+-- An emptied pile disappears, then comes back full after respawnSeconds.
+local function deplete(pile: Pile)
+	pile.depleted = true
+	pile.part.Transparency = 1
+	pile.part.CanCollide = false
+	updatePrompt(pile)
+	task.delay(pile.respawnSeconds, function()
+		if piles[pile.part] ~= pile then
+			return -- pile was removed from the map meanwhile
+		end
+		pile.depleted = false
+		pile.charges = pile.maxCharges
+		pile.regenElapsed = 0
+		pile.part.Transparency = pile.shownTransparency
+		pile.part.CanCollide = pile.shownCanCollide
+		updatePrompt(pile)
+	end)
 end
 
 local function rootPart(player: Player): BasePart?
@@ -134,10 +157,12 @@ local function onDig(player: Player, pile: Pile)
 		Net.Notify:FireAllClients(string.format("📢 %s เจอ %s!", player.DisplayName, granted.name), "Legendary")
 	end
 
-	if pile.charges <= 0 and pile.isEvent then
+	if pile.charges > 0 then
+		updatePrompt(pile)
+	elseif pile.isEvent then
 		pile.part:Destroy() -- removal signal cleans up the registry
 	else
-		updatePrompt(pile)
+		deplete(pile)
 	end
 end
 
@@ -167,6 +192,10 @@ local function registerPile(part: Instance)
 		maxCharges = def.maxCharges,
 		regenSeconds = def.regenSeconds,
 		regenElapsed = 0,
+		respawnSeconds = def.respawnSeconds,
+		depleted = false,
+		shownTransparency = part.Transparency,
+		shownCanCollide = part.CanCollide,
 		prompt = prompt,
 		isEvent = part:GetAttribute("IsEvent") == true,
 	}
@@ -203,6 +232,31 @@ local function spawnGarbageTruckPile()
 	part.Position = Vector3.new(position.X, math.max(position.Y, 2.5), position.Z)
 	part:SetAttribute("PileType", LootTables.EVENT_PILE_TYPE)
 	part:SetAttribute("IsEvent", true)
+
+	-- Visible from anywhere on the map: an outline through walls and a floating sign.
+	local highlight = Instance.new("Highlight")
+	highlight.FillColor = Color3.fromRGB(255, 150, 40)
+	highlight.FillTransparency = 0.6
+	highlight.OutlineColor = Color3.fromRGB(255, 220, 80)
+	highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	highlight.Parent = part
+
+	local sign = Instance.new("BillboardGui")
+	sign.Size = UDim2.fromOffset(240, 50)
+	sign.StudsOffset = Vector3.new(0, 7, 0)
+	sign.AlwaysOnTop = true
+	sign.MaxDistance = 2000
+	sign.Parent = part
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.BuilderSansBold
+	label.TextScaled = true
+	label.TextColor3 = Color3.fromRGB(255, 200, 60)
+	label.TextStrokeTransparency = 0.3
+	label.Text = "🚛 กองรถขยะ"
+	label.Parent = sign
+
 	part.Parent = Workspace
 	CollectionService:AddTag(part, PILE_TAG)
 
@@ -236,7 +290,7 @@ function ScrapService:Start()
 	-- Charge regeneration.
 	RunService.Heartbeat:Connect(function(dt)
 		for _, pile in piles do
-			if pile.regenSeconds > 0 and pile.charges < pile.maxCharges then
+			if not pile.depleted and pile.regenSeconds > 0 and pile.charges < pile.maxCharges then
 				pile.regenElapsed += dt
 				if pile.regenElapsed >= pile.regenSeconds then
 					pile.regenElapsed = 0
