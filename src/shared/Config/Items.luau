@@ -12,6 +12,7 @@ export type ItemDef = {
 	icon: string, -- emoji placeholder until real art is uploaded
 	imageId: string?, -- rbxassetid://... once uploaded; the UI prefers it over the emoji
 	fixedPrice: boolean?, -- factory and event goods: no daily price changes
+	factory: boolean?, -- made in the empire factory; sold only at the factory buyer
 }
 
 local byId: { [string]: ItemDef } = {}
@@ -44,6 +45,29 @@ add("oldSafe", "ตู้เซฟเก่า", "Legendary", 0, "🔐") -- open
 add("emptyPaper", "กระดาษเปล่า", "Common", 1, "📄")
 add("oldBanknotes", "ธนบัตรเก่า", "Epic", 5000, "💵")
 add("goldBar", "ทองคำแท่ง", "Legendary", 50000, "🪙")
+-- Night market zone
+add("plasticStool", "เก้าอี้พลาสติกแตก", "Common", 6, "🪑")
+add("aluminumPot", "หม้ออะลูมิเนียมบุบ", "Uncommon", 45, "🍲")
+add("neonSign", "ป้ายไฟนีออนเก่า", "Rare", 260, "💡")
+add("arcadeCabinet", "ตู้เกมหยอดเหรียญ", "Epic", 1800, "🕹️")
+add("brassNoodlePot", "หม้อก๋วยเตี๋ยวทองเหลือง", "Epic", 2000, "🍜")
+add("jukebox", "ตู้เพลงหยอดเหรียญโบราณ", "Legendary", 20000, "📻")
+-- Temple district zone
+add("oldTiffin", "ปิ่นโตสังกะสี", "Common", 8, "🥡")
+add("woodenWindow", "บานหน้าต่างไม้เก่า", "Uncommon", 55, "🪟")
+add("brassLamp", "ตะเกียงทองเหลือง", "Rare", 300, "🪔")
+add("foodCabinet", "ตู้กับข้าวโบราณ", "Rare", 350, "🗄️")
+add("teakChest", "หีบไม้สักโบราณ", "Epic", 2500, "🧰")
+add("lacquerCabinet", "ตู้ลายรดน้ำโบราณ", "Legendary", 25000, "🏮")
+-- Factory goods (empire level 3): fixed price, never in piles, own page in the collection book
+add("copperCoil", "ม้วนทองแดง", "Uncommon", 800, "🧲")
+add("repairedFan", "พัดลมซ่อมแล้ว", "Uncommon", 450, "🌬️")
+add("aluminumBlock", "ก้อนอะลูมิเนียมอัด", "Uncommon", 260, "🧊")
+add("plasticPellets", "เม็ดพลาสติกรีไซเคิล", "Uncommon", 180, "⚪")
+for _, factoryId in { "copperCoil", "repairedFan", "aluminumBlock", "plasticPellets" } do
+	byId[factoryId].fixedPrice = true
+	byId[factoryId].factory = true
+end
 
 -- Uploaded pictures (see art/README.md). Paste the number from Asset Manager > Copy ID.
 -- An empty string keeps the emoji. Pictures for every other item can be added here later.

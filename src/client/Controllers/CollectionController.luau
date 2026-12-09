@@ -21,6 +21,7 @@ local Window = require(UI:WaitForChild("Window"))
 local player = Players.LocalPlayer
 
 local RARITY_ORDER = { "Common", "Uncommon", "Rare", "Epic", "Legendary" }
+local FACTORY_SECTION = "factory"
 local PILE_ORDER = { "household", "market", "electronics", "truck" }
 
 local CollectionController = {}
@@ -111,7 +112,22 @@ local function refresh()
 		return
 	end
 	local found = foundSet()
-	local sections, foundCount, total = CollectionLogic.sections(Items.byId, RARITY_ORDER, found)
+	-- Factory goods are made, not found: they get their own page and don't count toward the book.
+	local mainItems: { [string]: Items.ItemDef } = {}
+	local factoryItems: { [string]: Items.ItemDef } = {}
+	for itemId, item in Items.byId do
+		if item.factory then
+			factoryItems[itemId] = item
+		else
+			mainItems[itemId] = item
+		end
+	end
+	local sections, foundCount, total = CollectionLogic.sections(mainItems, RARITY_ORDER, found)
+	local factorySections = CollectionLogic.sections(factoryItems, RARITY_ORDER, found)
+	for _, section in factorySections do
+		section.rarity = FACTORY_SECTION
+		table.insert(sections, section)
+	end
 
 	for _, child in list:GetChildren() do
 		if not child:IsA("UIListLayout") and not child:IsA("UIPadding") then
@@ -120,13 +136,19 @@ local function refresh()
 	end
 
 	for sectionIndex, section in sections do
+		local isFactory = section.rarity == FACTORY_SECTION
 		local rarity = section.rarity :: Items.Rarity
-		local color = ItemTile.rarityColor(rarity)
+		local color = if isFactory then Theme.gold else ItemTile.rarityColor(rarity)
 		Theme.label({
 			Name = "Header_" .. rarity,
 			Size = UDim2.new(1, -8, 0, 30),
 			LayoutOrder = sectionIndex * 2 - 1,
-			Text = string.format("%s  %d/%d", Items.RARITY_NAME[rarity], section.found, #section.ids),
+			Text = string.format(
+				"%s  %d/%d",
+				if isFactory then "🏭 ของจากโรงงาน" else Items.RARITY_NAME[rarity],
+				section.found,
+				#section.ids
+			),
 			TextColor3 = color,
 		}, list)
 

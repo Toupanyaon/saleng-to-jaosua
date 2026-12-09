@@ -51,4 +51,8 @@ return {
 	ClaimQuest = event("ClaimQuest"),
 	DeliverQuest = event("DeliverQuest"),
 	OpenFreeSafe = event("OpenFreeSafe"),
+	-- Zones: server opens the unlock window at a gate; client asks to unlock; server confirms.
+	OpenZoneGate = event("OpenZoneGate"),
+	UnlockZone = event("UnlockZone"),
+	ZoneUnlocked = event("ZoneUnlocked"),
 }

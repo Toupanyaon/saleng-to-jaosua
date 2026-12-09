@@ -20,6 +20,7 @@ local BonusService = require(script.Parent.BonusService)
 local CargoService = require(script.Parent.CargoService)
 local DataService = require(script.Parent.DataService)
 local DailyService = require(script.Parent.DailyService)
+local ZoneService = require(script.Parent.ZoneService)
 local Net = require(script.Parent.Parent.Net)
 
 local PILE_TAG = "ScrapPile"
@@ -134,7 +135,7 @@ local function onDig(player: Player, pile: Pile)
 	if not root or (root.Position - pile.part.Position).Magnitude > reach then
 		return
 	end
-	if pile.charges <= 0 then
+	if pile.charges <= 0 or not ZoneService:CanUseAt(player, pile.part.Position) then
 		return
 	end
 	if CargoService:BagFreeSpace(player) <= 0 then

@@ -22,6 +22,7 @@ local DataService = require(script.Parent.DataService)
 local PlayerStateService = require(script.Parent.PlayerStateService)
 local DailyService = require(script.Parent.DailyService)
 local VehicleService = require(script.Parent.VehicleService)
+local ZoneService = require(script.Parent.ZoneService)
 local Clock = require(script.Parent.Parent.Clock)
 local Net = require(script.Parent.Parent.Net)
 
@@ -53,7 +54,10 @@ local function inReach(player: Player, shop: BasePart): boolean
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	-- A little extra range: the player may step back while choosing what to sell.
 	local reach = SELL_RANGE + math.max(shop.Size.X, shop.Size.Z) / 2 + 6
-	return root ~= nil and root:IsA("BasePart") and (root.Position - shop.Position).Magnitude <= reach
+	return root ~= nil
+		and root:IsA("BasePart")
+		and (root.Position - shop.Position).Magnitude <= reach
+		and ZoneService:CanUseAt(player, shop.Position)
 end
 
 -- Whether the player's vehicle is parked near enough for its cargo to be sold here.

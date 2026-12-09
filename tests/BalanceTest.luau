@@ -22,7 +22,7 @@ local function valueOfFind(entryId: string, rand: () -> number): number
 end
 
 local DIGS = 100000
-local pileOrder = { "household", "market", "electronics", "truck" }
+local pileOrder = { "household", "market", "electronics", "nightMarket", "templeDistrict", "truck" }
 for _, pileType in pileOrder do
 	local pile = LootTables.piles[pileType]
 	local rand = seeded(4242)

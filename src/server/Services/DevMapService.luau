@@ -1,7 +1,10 @@
 --!strict
 -- Builds a throwaway test map when the place has no junk piles or shop yet, so the game is
 -- playable straight after syncing with Rojo. Once real map parts carry the tags
--- (ScrapPile / ScrapShop / SafeZone / EventSpawn), this does nothing.
+-- (ScrapPile / ScrapShop / SafeZone / EventSpawn / ZoneVolume / ZoneGate), this does nothing.
+--
+-- Layout along +Z: community (spawn, z < 160) | wall + gate | night market (160..400) | wall + gate
+-- | temple district (400..700). The walls span the whole baseplate, so the gates are the only way.
 
 local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
@@ -12,7 +15,12 @@ local PILE_COLORS: { [string]: Color3 } = {
 	household = Color3.fromRGB(140, 110, 80),
 	market = Color3.fromRGB(110, 140, 80),
 	electronics = Color3.fromRGB(90, 90, 110),
+	nightMarket = Color3.fromRGB(150, 70, 110),
+	templeDistrict = Color3.fromRGB(120, 95, 60),
 }
+
+local HALF_WIDTH = 300 -- baseplate runs x = -300..300
+local GATE_WIDTH = 28 -- wide enough for the ten-wheeler
 
 local function part(props: { [string]: any }, parent: Instance): Part
 	local p = Instance.new("Part")
@@ -40,8 +48,8 @@ function DevMapService:Start()
 	if not Workspace:FindFirstChild("Baseplate") then
 		part({
 			Name = "Baseplate",
-			Size = Vector3.new(600, 2, 600),
-			Position = Vector3.new(0, -1, 40),
+			Size = Vector3.new(HALF_WIDTH * 2, 2, 1000),
+			Position = Vector3.new(0, -1, 200),
 			Color = Color3.fromRGB(95, 110, 85),
 			Material = Enum.Material.Asphalt,
 		}, folder)
@@ -59,8 +67,10 @@ function DevMapService:Start()
 	local shops: { { string | Vector3 | Color3 } } = {
 		{ "scrapShop", Vector3.new(0, 3.5, -30), Color3.fromRGB(60, 160, 90) },
 		{ "repairShop", Vector3.new(110, 3.5, 30), Color3.fromRGB(60, 120, 200) },
-		{ "antiqueShop", Vector3.new(-160, 3.5, 180), Color3.fromRGB(150, 90, 50) },
-		{ "goldShop", Vector3.new(200, 3.5, 270), Color3.fromRGB(230, 180, 40) },
+		{ "factoryBuyer", Vector3.new(-230, 3.5, -200), Color3.fromRGB(110, 110, 120) },
+		{ "antiqueShop", Vector3.new(-160, 3.5, 330), Color3.fromRGB(150, 90, 50) },
+		{ "goldShop", Vector3.new(200, 3.5, 360), Color3.fromRGB(230, 180, 40) },
+		{ "brassShop", Vector3.new(150, 3.5, 620), Color3.fromRGB(190, 140, 60) },
 	}
 	for _, entry in shops do
 		local buyerId = entry[1] :: string
@@ -88,10 +98,15 @@ function DevMapService:Start()
 	local layout: { { string | Vector3 } } = {
 		{ "household", Vector3.new(-40, 1.5, 20) },
 		{ "household", Vector3.new(40, 1.5, 20) },
-		{ "market", Vector3.new(-60, 1.5, 60) },
-		{ "market", Vector3.new(60, 1.5, 60) },
 		{ "electronics", Vector3.new(-20, 1.5, 100) },
 		{ "electronics", Vector3.new(20, 1.5, 100) },
+		{ "market", Vector3.new(-60, 1.5, 220) },
+		{ "market", Vector3.new(60, 1.5, 220) },
+		{ "nightMarket", Vector3.new(-40, 1.5, 300) },
+		{ "nightMarket", Vector3.new(40, 1.5, 300) },
+		{ "templeDistrict", Vector3.new(-40, 1.5, 480) },
+		{ "templeDistrict", Vector3.new(40, 1.5, 480) },
+		{ "templeDistrict", Vector3.new(0, 1.5, 560) },
 	}
 	for i, entry in layout do
 		local pileType = entry[1] :: string
@@ -117,6 +132,51 @@ function DevMapService:Start()
 			CanTouch = false,
 		}, folder)
 		CollectionService:AddTag(spot, "EventSpawn")
+	end
+
+	-- Zones: a transparent volume over each, and a wall with one gate between neighbours.
+	local zones: { { string | number } } = {
+		{ "community", -300, 160 },
+		{ "nightMarket", 160, 400 },
+		{ "temple", 400, 700 },
+	}
+	for i, entry in zones do
+		local zoneId = entry[1] :: string
+		local zMin, zMax = entry[2] :: number, entry[3] :: number
+		local volume = part({
+			Name = "ZoneVolume_" .. zoneId,
+			Size = Vector3.new(HALF_WIDTH * 2, 80, zMax - zMin),
+			Position = Vector3.new(0, 39, (zMin + zMax) / 2),
+			Transparency = 1,
+			CanCollide = false,
+			CanQuery = false,
+			CanTouch = false,
+		}, folder)
+		volume:SetAttribute("ZoneId", zoneId)
+		CollectionService:AddTag(volume, "ZoneVolume")
+
+		if i > 1 then
+			-- Wall halves either side of the gate, then the gate itself.
+			local wallLength = HALF_WIDTH - GATE_WIDTH / 2
+			for _, side in { -1, 1 } do
+				part({
+					Name = "ZoneWall_" .. zoneId,
+					Size = Vector3.new(wallLength, 20, 2),
+					Position = Vector3.new(side * (GATE_WIDTH / 2 + wallLength / 2), 10, zMin),
+					Color = Color3.fromRGB(170, 40, 40),
+					Material = Enum.Material.Brick,
+				}, folder)
+			end
+			local gate = part({
+				Name = "ZoneGate_" .. zoneId,
+				Size = Vector3.new(GATE_WIDTH, 14, 1.5),
+				Position = Vector3.new(0, 7, zMin),
+				Color = Color3.fromRGB(226, 179, 60),
+				Material = Enum.Material.WoodPlanks,
+			}, folder)
+			gate:SetAttribute("ZoneId", zoneId)
+			CollectionService:AddTag(gate, "ZoneGate")
+		end
 	end
 end
 

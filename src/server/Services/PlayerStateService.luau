@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CargoLogic = require(Shared.Cargo.CargoLogic)
 local CollectionLogic = require(Shared.Collection.CollectionLogic)
 local Upgrades = require(Shared.Config.Upgrades)
+local ZoneLogic = require(Shared.Zones.ZoneLogic)
 
 local DataService = require(script.Parent.DataService)
 
@@ -57,6 +58,7 @@ function PlayerStateService:Refresh(player: Player)
 	player:SetAttribute("ToolId", tool.id)
 	player:SetAttribute("DigTime", tool.digTime)
 	player:SetAttribute("FoundItems", CollectionLogic.encode(data.Index))
+	player:SetAttribute("UnlockedZones", ZoneLogic.encode(data.UnlockedZones))
 
 	local leaderstats = player:FindFirstChild("leaderstats")
 	local cashStat = leaderstats and leaderstats:FindFirstChild(CASH_STAT_NAME)

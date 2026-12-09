@@ -29,6 +29,9 @@ local byId: { [string]: Buyer } = {
 			oldFan = 0.25,
 			crtTv = 0.25,
 			oldBicycle = 0.25,
+			plasticStool = 1,
+			aluminumPot = 1,
+			oldTiffin = 0.5,
 		},
 	},
 	repairShop = {
@@ -39,6 +42,8 @@ local byId: { [string]: Buyer } = {
 			crtTv = 1.2,
 			carBattery = 1.2,
 			copperWire = 1.1,
+			neonSign = 1.2,
+			arcadeCabinet = 1.1,
 		},
 	},
 	antiqueShop = {
@@ -50,6 +55,10 @@ local byId: { [string]: Buyer } = {
 			oldBanknotes = 1,
 			oldBicycle = 1.2,
 			oldFan = 0.8,
+			neonSign = 1,
+			arcadeCabinet = 1,
+			jukebox = 1,
+			teakChest = 0.8,
 		},
 	},
 	goldShop = {
@@ -60,11 +69,35 @@ local byId: { [string]: Buyer } = {
 			goldBar = 1,
 		},
 	},
+	brassShop = {
+		id = "brassShop",
+		name = "ร้านเครื่องทองเหลืองและไม้เก่า",
+		prices = {
+			oldTiffin = 1,
+			woodenWindow = 1,
+			brassLamp = 1.2,
+			foodCabinet = 1.1,
+			teakChest = 1,
+			lacquerCabinet = 1,
+			brassNoodlePot = 1.2,
+		},
+	},
+	-- The far end of the community zone, outside the safe zone: factory goods have to be hauled here.
+	factoryBuyer = {
+		id = "factoryBuyer",
+		name = "จุดรับซื้อโรงงานปลายทาง",
+		prices = {
+			copperCoil = 1,
+			repairedFan = 1,
+			aluminumBlock = 1,
+			plasticPellets = 1,
+		},
+	},
 }
 
 local Buyers = {
 	byId = byId,
-	order = { "scrapShop", "repairShop", "antiqueShop", "goldShop" },
+	order = { "scrapShop", "repairShop", "antiqueShop", "goldShop", "brassShop", "factoryBuyer" },
 	DEFAULT_ID = "scrapShop", -- shops without a BuyerId attribute, and the auto-sell pass
 }
 

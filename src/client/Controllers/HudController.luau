@@ -187,17 +187,21 @@ end
 
 -- Rotates through today's hot item at each shop.
 local function tick()
-	tickerIndex = tickerIndex % #Buyers.order + 1
-	local buyerId = Buyers.order[tickerIndex]
-	local hot = Prices.hotItem(buyerId)
-	local item = hot and Items.byId[hot]
-	if item then
-		tickerLabel.Text = string.format(
-			"🔥 ราคาวันนี้ %s: %s +%d%%",
-			Buyers.byId[buyerId].name,
-			item.name,
-			Prices.HOT_PERCENT
-		)
+	-- Skip shops with no hot item (the factory buyer pays fixed prices).
+	for _ = 1, #Buyers.order do
+		tickerIndex = tickerIndex % #Buyers.order + 1
+		local buyerId = Buyers.order[tickerIndex]
+		local hot = Prices.hotItem(buyerId)
+		local item = hot and Items.byId[hot]
+		if item then
+			tickerLabel.Text = string.format(
+				"🔥 ราคาวันนี้ %s: %s +%d%%",
+				Buyers.byId[buyerId].name,
+				item.name,
+				Prices.HOT_PERCENT
+			)
+			return
+		end
 	end
 end
 
