@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ซาเล้ง สู่ เจ้าสัว</title>
+<meta name="claude:search" content="หน้าสรุปแนวคิดเกม Roblox ซาเล้ง สู่ เจ้าสัว เกมแนว simulator และ tycoon ธีมกรุงเทพ สีแดงทองขาว มีภาพซาเล้งหน้าวิวเมือง ลูปการเล่น ตารางรถห้าระดับวาดตามขนาดจริง โอกาสได้ของแต่ละระดับ ร้านรับซื้อตามระยะทาง กติกาขโมย และแผนพัฒนา เป็น game design pitch หรือ concept sheet สำหรับทีม">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700&family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a game pitch for friends, warm and proud, poster-like but readable
+   IDEA a Thai shop sign / temple banner: red fields, gold trim, white lettering
+   PICTURE dusk Bangkok skyline (temple roofs, prang, towers) with a loaded saleng in front
+   COLOUR temple red ground, gold accent, white panels; night = deep maroon
+   TYPE Kanit display + Sarabun text (both Thai)
+   LAYOUT hero scene full-bleed with title in the sky corner; then bands: loop, vehicles to scale, odds, shops by distance, rules, roadmap */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a0708);--ink:light-dark(#2a0b0c,#f6ece6);--soft:light-dark(#fbf3ee,#260c0e);--red:#a3161c;--redd:#6e0c10;--gold:#e2b33c;--goldl:#fbe08d;--line:light-dark(#ecd9cf,#4a1a1d);--muted:light-dark(#7a4a45,#d9b8ae)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Sarabun,"Noto Sans Thai",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Kanit,"Noto Sans Thai",sans-serif;line-height:1.1;letter-spacing:-.01em;text-wrap:balance;margin:0}
+h2{font-size:clamp(28px,4vw,40px);font-weight:600}
+h3{font-size:20px;font-weight:600}
+p{margin:.4em 0 0}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{position:relative;background:var(--redd);color:#fff;overflow:hidden}
+.hero svg{display:block;width:100%;height:clamp(360px,52vw,560px)}
+.hero .copy{position:absolute;left:max(5vw,16px);top:clamp(20px,4vw,48px);max-width:min(560px,90%)}
+.hero h1{font-size:clamp(44px,7vw,80px);font-weight:700;color:#fff;text-shadow:0 2px 0 var(--redd)}
+.hero h1 b{color:var(--goldl);font-weight:700}
+.hero p{font-size:clamp(16px,1.6vw,19px);max-width:30em;color:#fff3dd}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.tags span{background:rgba(110,12,16,.75);border:1.5px solid var(--gold);border-radius:999px;padding:4px 12px;font-size:14px;color:var(--goldl)}
+nav.scroll{display:flex;gap:6px;padding:10px max(5vw,16px);background:var(--red);border-block:2px solid var(--gold);overflow-x:auto}
+nav.scroll a{flex:none;color:#fff;text-decoration:none;font-family:Kanit,sans-serif;font-size:15px;padding:6px 12px;border-radius:8px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--redd);outline:2px solid var(--gold)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+.lead{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:start}
+.lead .pitch{font-size:clamp(18px,2vw,22px);font-family:Kanit,sans-serif;font-weight:500;line-height:1.35;color:var(--red)}
+:root[data-theme=dark] .lead .pitch{color:var(--goldl)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .lead .pitch{color:var(--goldl)}}
+.points{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.points li{border-left:4px solid var(--gold);padding:8px 14px;background:var(--soft);border-radius:0 10px 10px 0}
+.points b{font-family:Kanit,sans-serif;font-weight:600}
+.loop{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin-top:22px;counter-reset:s}
+.st{position:relative;text-align:center;padding:0 6px}
+.st .dot{width:64px;height:64px;margin:0 auto;border-radius:50%;background:var(--red);border:3px solid var(--gold);display:grid;place-items:center;color:#fff;font:600 22px Kanit,sans-serif}
+.st:not(:last-child)::after{content:"";position:absolute;top:32px;left:calc(50% + 36px);right:calc(-50% + 36px);height:3px;background:repeating-linear-gradient(90deg,var(--gold) 0 10px,transparent 10px 16px)}
+.st h3{margin-top:10px;font-size:18px}
+.st p{font-size:14.5px;color:var(--muted)}
+.back{margin-top:16px;text-align:center;font-size:15px;color:var(--muted)}
+.back b{color:var(--red)}
+@media(max-width:700px){.lead{grid-template-columns:minmax(0,1fr)}.loop{grid-template-columns:minmax(0,1fr);gap:14px}.st{display:grid;grid-template-columns:64px minmax(0,1fr);gap:14px;text-align:left;align-items:center}.st::after{display:none}.st h3{margin:0}}
+.redband{background:var(--red);color:#fff}
+.redband h2{color:#fff}.redband .sub{color:#ffe7bf}
+.fig{position:relative;min-height:260px;margin-top:18px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.vt{width:100%;border-collapse:collapse;margin-top:14px;font-size:15px}
+.vt th,.vt td{padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.25);text-align:left}
+.vt td.n,.vt th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.vt th{font-family:Kanit,sans-serif;font-weight:500;color:var(--goldl)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,4vw,48px)}
+@media(max-width:800px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.bars{display:grid;gap:9px;margin-top:16px}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.2em;gap:10px;align-items:center}
+.bar .t{height:24px;border-radius:6px;background:var(--soft);overflow:hidden;border:1px solid var(--line)}
+.bar .f{height:100%;border-radius:5px 0 0 5px}
+.bar .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.note{font-size:14px;color:var(--muted);margin-top:10px}
+.road{position:relative;margin-top:20px;padding:26px 0 8px}
+.road .lane{height:10px;border-radius:5px;background:linear-gradient(90deg,var(--gold),var(--red))}
+.shop{position:absolute;top:0;transform:translateX(-50%);text-align:center;width:9em}
+.shop i{display:block;width:16px;height:16px;margin:0 auto 4px;border-radius:4px;border:2px solid var(--bg)}
+.shop span{font-size:13.5px;line-height:1.25;display:block}
+.shoplist{display:grid;gap:8px;margin-top:62px}
+.shoplist div{display:grid;grid-template-columns:16px 10em minmax(0,1fr) auto;gap:10px;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:6px}
+.shoplist i{width:14px;height:14px;border-radius:3px;align-self:center}
+.shoplist small{color:var(--muted);font-size:14px}
+.shoplist em{font-style:normal;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--muted)}
+@media(max-width:600px){.shop span{display:none}.shoplist div{grid-template-columns:14px minmax(0,1fr) auto}.shoplist small{grid-column:2/4}}
+table.rules{width:100%;border-collapse:collapse;font-size:15.5px;margin-top:12px}
+.rules th,.rules td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.rules th{font-family:Kanit,sans-serif;font-weight:500;color:var(--red)}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:18px}
+.card{background:var(--soft);border:1.5px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h3{color:var(--red)}
+.card ul{margin:8px 0 0;padding-left:1.1em}
+.card li{margin:4px 0}
+.done h3::after{content:" · ทำต่อจากนี้";font:500 14px Sarabun,sans-serif;color:var(--muted)}
+@media(max-width:800px){.cards{grid-template-columns:minmax(0,1fr)}}
+footer{background:var(--redd);color:#ffe7bf;font-size:14px}
+footer b{color:var(--goldl)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:8em}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-weight:600}}
+@media(prefers-reduced-motion:no-preference){.wheel{animation:spin 2.4s linear infinite;transform-box:fill-box;transform-origin:center}@keyframes spin{to{transform:rotate(360deg)}}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="hero">
+<svg viewBox="0 0 1200 560" preserveAspectRatio="xMidYMax slice" role="img" aria-label="ซาเล้งบรรทุกของเก่าเต็มคันหน้าวิวเมืองกรุงเทพยามเย็น มีหลังคาวัดและพระปรางค์">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a0f14"/><stop offset=".55" stop-color="#d4572a"/><stop offset="1" stop-color="#f3b54a"/></linearGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a0"/><stop offset="1" stop-color="#d79a1e"/></linearGradient>
+<linearGradient id="road" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a1416"/><stop offset="1" stop-color="#1e0809"/></linearGradient>
+<g id="roof"><path d="M-60 0 L0 -46 L60 0 Z"/><path d="M-44 -30 L0 -74 L44 -30 Z"/><path d="M6 -70 q14 -20 22 -8" fill="none" stroke-width="5"/></g>
+</defs>
+<rect width="1200" height="560" fill="url(#sky)"/>
+<circle cx="930" cy="250" r="92" fill="#ffd77a" opacity=".9"/>
+<circle cx="930" cy="250" r="130" fill="#ffd77a" opacity=".18"/>
+<g fill="#a8352c" opacity=".75">
+<rect x="20" y="250" width="70" height="190"/><rect x="100" y="210" width="54" height="230"/><rect x="560" y="230" width="80" height="210"/><rect x="650" y="190" width="46" height="250"/><rect x="1080" y="220" width="90" height="220"/>
+</g>
+<g fill="#7d1b1c">
+<path d="M760 440 L760 300 Q790 210 800 120 Q810 210 840 300 L840 440 Z"/>
+<rect x="772" y="300" width="56" height="10" fill="#e2b33c"/><rect x="778" y="250" width="44" height="8" fill="#e2b33c"/>
+<path d="M800 120 L800 80" stroke="#e2b33c" stroke-width="5"/>
+</g>
+<g fill="#5c0d10" stroke="#e2b33c">
+<use href="#roof" x="330" y="360"/><use href="#roof" x="470" y="380" transform="scale(1)"/>
+<rect x="270" y="360" width="120" height="80" stroke="none"/><rect x="420" y="380" width="104" height="60" stroke="none"/>
+</g>
+<g fill="#e2b33c"><rect x="290" y="390" width="12" height="40"/><rect x="320" y="390" width="12" height="40"/><rect x="350" y="390" width="12" height="40"/><rect x="440" y="400" width="10" height="34"/><rect x="465" y="400" width="10" height="34"/><rect x="490" y="400" width="10" height="34"/></g>
+<rect y="440" width="1200" height="120" fill="url(#road)"/>
+<g fill="#e2b33c" opacity=".8"><rect x="40" y="496" width="80" height="6"/><rect x="200" y="496" width="80" height="6"/><rect x="360" y="496" width="80" height="6"/><rect x="900" y="496" width="80" height="6"/><rect x="1060" y="496" width="80" height="6"/></g>
+<g transform="translate(560 368)">
+<ellipse cx="80" cy="118" rx="150" ry="10" fill="#000" opacity=".35"/>
+<path d="M-40 40 q30 -60 70 -50 q20 -40 60 -20 q40 -25 70 10 q30 0 30 40 Z" fill="#8c6a45"/>
+<path d="M-10 0 q20 -16 40 -4" stroke="#c8ad7f" stroke-width="6" fill="none"/>
+<rect x="40" y="-30" width="22" height="30" rx="3" fill="#4b8c4e" transform="rotate(-12 50 -15)"/>
+<circle cx="120" cy="-8" r="14" fill="url(#gold)" stroke="#fff6c8" stroke-width="2"/>
+<path d="M120 -34 v10 M146 -8 h-10 M120 18 v-10 M94 -8 h10" stroke="#fff6c8" stroke-width="3"/>
+<rect x="-46" y="38" width="200" height="46" rx="6" fill="#c8202a" stroke="#e2b33c" stroke-width="3"/>
+<rect x="-46" y="38" width="200" height="10" fill="#e2b33c"/>
+<path d="M154 66 L220 66 L232 30" stroke="#2b2b2b" stroke-width="6" fill="none"/>
+<path d="M226 22 h26" stroke="#2b2b2b" stroke-width="6"/>
+<circle cx="234" cy="-2" r="13" fill="#3a2a22"/><path d="M220 8 q14 30 4 56" stroke="#e6e0d4" stroke-width="14" fill="none" stroke-linecap="round"/>
+<g class="wheel"><circle cx="-4" cy="98" r="22" fill="#1d1d1f" stroke="#e2b33c" stroke-width="4"/><path d="M-4 76 v44 M-26 98 h44" stroke="#e2b33c" stroke-width="2"/></g>
+<g class="wheel"><circle cx="104" cy="98" r="22" fill="#1d1d1f" stroke="#e2b33c" stroke-width="4"/><path d="M104 76 v44 M82 98 h44" stroke="#e2b33c" stroke-width="2"/></g>
+<g class="wheel"><circle cx="232" cy="98" r="20" fill="#1d1d1f" stroke="#e2b33c" stroke-width="4"/><path d="M232 78 v40 M212 98 h40" stroke="#e2b33c" stroke-width="2"/></g>
+</g>
+</svg>
+<div class="copy">
+<h1>ซาเล้ง <b>สู่</b> เจ้าสัว</h1>
+<p>เกม Roblox แนวคุ้ยขยะหาของแรร์ เริ่มจากซาเล้งถีบคันเดียว ไต่ขึ้นไปเป็นเจ้าของรถสิบล้อ และอาณาจักรรีไซเคิลกลางกรุงเทพ</p>
+<div class="tags"><span>Simulator + Tycoon</span><span>ตลาดคนไทย</span><span>เล่นกับเพื่อนได้</span></div>
+</div>
+</header>
+
+<nav class="scroll" aria-label="หัวข้อ">
+<a href="#idea">แนวคิด</a><a href="#loop">ลูปการเล่น</a><a href="#cars">รถ 5 ระดับ</a><a href="#loot">ของแรร์</a><a href="#shops">ร้านรับซื้อ</a><a href="#steal">การขโมย</a><a href="#money">รายได้</a><a href="#plan">แผนต่อไป</a>
+</nav>
+
+<main>
+<section class="band" id="idea"><div class="wrap lead">
+<div>
+<h2>ทำไมเกมนี้ถึงน่าเล่น</h2>
+<p class="pitch">เรื่องจากซาเล้งสู่เจ้าสัวที่คนไทยอินได้ทันที, ช่วงลุ้นเจอของแรร์ที่ตัดเป็นคลิปได้ และการขโมยที่สร้างดราม่า</p>
+<p>ช่องยูทูบเกมไทยกำลังเล่น "แมพคนไทย" อย่างสวนทุเรียนหรือเซียนพระ และได้วิวเทียบเท่าแมพดังระดับโลก เกมนี้จึงใช้กลไกที่พิสูจน์แล้วว่าดัง (คุ้ยหาของแรร์ สะสม อัปเกรด ขโมย) มาใส่เรื่องและหน้าตาแบบไทยแท้</p>
+</div>
+<ul class="points">
+<li><b>ลุ้นทุกครั้งที่คุ้ย</b><br>ของ 5 ระดับ จากขวดพลาสติกไปจนถึงสร้อยทองและตู้เซฟเก่าที่ต้องงัดลุ้นข้างใน</li>
+<li><b>รถที่ขับได้จริง</b><br>ห้าคัน จากซาเล้งถีบถึงสิบล้อ เลือกสีเองได้ ของกองบนรถสูงขึ้นให้ทุกคนเห็น</li>
+<li><b>ของแพงต้องขนไปไกล</b><br>ร้านแต่ละแบบรับของต่างกัน ระหว่างทางเสี่ยงโดนขโมย</li>
+<li><b>ธีมกรุงเทพ</b><br>สีแดง ทอง ขาว ฟีลวัด แบ่งโซนเป็นชุมชน ตลาดกลางคืน วัด สวน ห้าง และภูเขานอกเมือง</li>
+</ul>
+</div></section>
+
+<section class="band" id="loop" style="background:var(--soft)"><div class="wrap">
+<h2>หนึ่งรอบการเล่นใช้เวลาไม่กี่นาที</h2>
+<div class="loop">
+<div class="st"><div class="dot">1</div><div><h3>เรียกรถ</h3><p>กดปุ่ม รถมาโผล่ข้างตัว</p></div></div>
+<div class="st"><div class="dot">2</div><div><h3>คุ้ยกองขยะ</h3><p>กดค้างที่กอง ของเข้ากระสอบติดตัว</p></div></div>
+<div class="st"><div class="dot">3</div><div><h3>เทขึ้นรถ</h3><p>กระสอบเต็มแล้วเทของขึ้นรถ</p></div></div>
+<div class="st"><div class="dot">4</div><div><h3>ขับไปขาย</h3><p>จอดใกล้ร้านที่รับซื้อ เลือกขายได้</p></div></div>
+<div class="st"><div class="dot">5</div><div><h3>อัปเกรด</h3><p>รถใหญ่ขึ้น เครื่องมือไวขึ้น กระสอบจุขึ้น</p></div></div>
+</div>
+<p class="back">แล้วกลับไปข้อ 1 ด้วยรถคันใหญ่ขึ้น · ทุก 10 นาที <b>รถขยะมาเทกองยักษ์</b> ให้ทั้งเซิร์ฟเวอร์แย่งกันคุ้ย</p>
+</div></section>
+
+<section class="band redband" id="cars"><div class="wrap">
+<h2>รถ 5 ระดับ วาดตามขนาดจริงในเกม</h2>
+<p class="sub">ความจุเพิ่มจาก 15 เป็น 500 ชิ้น ส่วนราคาเพิ่มทีละสิบเท่า</p>
+<div class="fig" style="min-height:220px"><svg id="carsvg" aria-label="รถห้าระดับเรียงตามขนาด"></svg></div>
+<div class="scroll"><table class="vt">
+<thead><tr><th>รถ</th><th class="n">ความจุ</th><th class="n">ความเร็ว</th><th class="n">ราคา</th></tr></thead>
+<tbody id="cartable"></tbody>
+</table></div>
+<p class="sub" style="margin-top:12px">กระสอบติดตัว: กระสอบป่าน 5 ชิ้น (ฟรี) → กระสอบใหญ่ 10 ชิ้น (฿150) → กระสอบยักษ์ 20 ชิ้น (฿1,500)</p>
+</div></section>
+
+<section class="band" id="loot"><div class="wrap grid2">
+<div>
+<h2>คุ้ยร้อยครั้ง เจอของตำนานราวครั้งเดียว</h2>
+<p>โอกาสได้ของต่อการคุ้ยหนึ่งครั้งจากกองขยะบ้าน (กองแรกของเกม) กองตลาดและกองเครื่องใช้ไฟฟ้าให้ของดีบ่อยกว่านี้</p>
+<div class="bars" id="odds"></div>
+<p class="note">ระบบการันตี: ไม่ได้ของหายากขึ้นไปติดกัน 150 ครั้ง ครั้งถัดไปได้แน่นอน ผู้เล่นใหม่ใช้เกณฑ์ 40 ครั้ง</p>
+</div>
+<div>
+<h3>ช่วงที่ได้คลิป</h3>
+<ul class="points" style="margin-top:12px">
+<li><b>ตู้เซฟเก่า</b><br>จอสั่น ขึ้นว่า "กำลังงัดตู้..." แล้วเผยว่าข้างในเป็นกระดาษเปล่า ธนบัตรเก่า หรือทองคำแท่ง</li>
+<li><b>ประกาศทั้งเซิร์ฟเวอร์</b><br>ใครเจอของตำนาน ทุกคนเห็นชื่อ</li>
+<li><b>รถเรืองแสงทอง</b><br>ขนของตำนานอยู่บนรถ คนอื่นเห็นแสงจากไกล เป็นเป้าให้ขโมย</li>
+<li><b>สมุดสะสม</b><br>ของ 18 ชิ้น ดูได้ว่าเจออะไรแล้ว ขาดอะไร และหาได้จากกองไหน</li>
+</ul>
+</div>
+</div></section>
+
+<section class="band" id="shops" style="background:var(--soft)"><div class="wrap">
+<h2>ของยิ่งแรร์ ยิ่งต้องขับไปขายไกล</h2>
+<p>ร้านแต่ละแบบรับของไม่เหมือนกัน ร้านไหนไม่รับ ของก็ยังอยู่บนรถ ระยะวัดจากจุดเกิดในแมพทดสอบ</p>
+<div class="road"><div class="lane"></div><div id="shopmarks"></div></div>
+<div class="shoplist" id="shoplist"></div>
+</div></section>
+
+<section class="band" id="steal"><div class="wrap grid2">
+<div>
+<h2>ขโมยได้ แต่มีกติกา</h2>
+<p>ขโมยได้เฉพาะ<b>รถที่จอดทิ้งไว้</b> ส่วนกระสอบติดตัวปลอดภัย การลงไปคุ้ยจึงเป็นการตัดสินใจว่าจะเสี่ยงทิ้งรถไว้แค่ไหน</p>
+<p class="note">ใน Studio ลดเงื่อนไขผู้เล่นใหม่เหลือ 20 วินาที เพื่อให้ทดสอบได้เร็ว</p>
+</div>
+<div class="scroll"><table class="rules stack">
+<thead><tr><th>กติกา</th><th>ค่า</th></tr></thead>
+<tbody>
+<tr><td>ขโมยได้ครั้งละ</td><td>1 ชิ้น สุ่มจากของบนรถ</td></tr>
+<tr><td>เจ้าของนั่งอยู่บนรถ</td><td>ขโมยไม่ได้</td></tr>
+<tr><td>คูลดาวน์คนขโมย</td><td>20 วินาที</td></tr>
+<tr><td>คุ้มกันคนโดนขโมย</td><td>30 วินาที</td></tr>
+<tr><td>ผู้เล่นใหม่</td><td>เล่นไม่ถึง 10 นาที ขโมยไม่ได้และโดนขโมยไม่ได้</td></tr>
+<tr><td>โซนปลอดภัย</td><td>จุดเกิดและร้านแรก</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band redband" id="money"><div class="wrap grid2">
+<div>
+<h2>รายได้โดยไม่ทำให้เป็นเกมจ่ายแล้วชนะ</h2>
+<p class="sub">ทุกอย่างเล่นฟรีได้ จ่ายเงินแค่ช่วยให้เร็วขึ้น</p>
+</div>
+<div class="scroll"><table class="vt">
+<thead><tr><th>สินค้า</th><th>ผล</th></tr></thead>
+<tbody>
+<tr><td>Game Pass เงิน x2</td><td>ขายของได้เงินสองเท่า</td></tr>
+<tr><td>Game Pass ขายอัตโนมัติ</td><td>กระสอบเต็มแล้วขายให้ทันที (ราคาร้านแรก)</td></tr>
+<tr><td>แผนในอนาคต</td><td>สีรถพิเศษ, ยาโชค, ตู้เซฟพรีเมียมที่แสดงเปอร์เซ็นต์ก่อนซื้อ</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" id="plan"><div class="wrap">
+<h2>แผนพัฒนา</h2>
+<div class="cards">
+<div class="card done"><h3>รายวันและโซน</h3><ul><li>เควสรายวัน 3 อันจาก NPC</li><li>ล็อกอินต่อเนื่อง 7 วัน</li><li>ราคารับซื้อขึ้นลงทุกวัน</li><li>3 โซนวันเปิด: ชุมชน ตลาดกลางคืน ย่านวัด</li></ul></div>
+<div class="card"><h3>อาณาจักรและเพื่อน</h3><ul><li>แปลงที่ดิน: เพิง → ลาน → โกดัง → โรงงานรีไซเคิล</li><li>ลูกน้องคุ้ยแทน รายได้ AFK และเครื่องแปรรูป</li><li>แก๊ง 2–4 คน โบนัสเพื่อน นั่งรถเพื่อน</li><li>ป้าแจ่มพาเล่นสำหรับผู้เล่นใหม่</li></ul></div>
+<div class="card"><h3>เปิดตัวมีนาคม 2570</h3><ul><li>ร้านค้า Robux และของแต่ง</li><li>ฉากเจอของตำนาน และอีเวนต์สงกรานต์</li><li>หลังเปิด: โซนใหม่ทุก 2–3 สัปดาห์</li><li>ไม่มี Rebirth ไม่มีเทรด</li></ul></div>
+</div>
+<p class="note">ทำเสร็จแล้ว: ระบบคุ้ย ขาย อัปเกรด รถ 5 คันที่ขับได้, กระสอบ, ร้าน 4 แบบ, ขโมย, อีเวนต์รถขยะ, สมุดสะสม และธีมแดง ทอง ขาว</p>
+</div></section>
+</main>
+
+<footer class="band"><div class="wrap">
+<b>ซาเล้ง สู่ เจ้าสัว</b> · สรุปแนวคิดเกม สถานะ ณ 10 ธันวาคม 2569 · ตัวเลขทั้งหมดมาจาก config ของเกม และยังปรับได้ระหว่างพัฒนา
+</div></footer>
+
+<script>
+{
+const cars=[
+{n:"ซาเล้งถีบ",cap:15,spd:18,price:0,len:8,h:3.2,cab:0,wheels:[.1,.72,.95]},
+{n:"ซาเล้งเครื่อง",cap:35,spd:30,price:400,len:7,h:3.4,cab:0,wheels:[.12,.88]},
+{n:"กระบะ",cap:80,spd:40,price:4000,len:13,h:4.4,cab:.38,wheels:[.17,.8]},
+{n:"หกล้อ",cap:200,spd:45,price:40000,len:18,h:5.6,cab:.27,wheels:[.14,.68,.86]},
+{n:"สิบล้อ",cap:500,spd:50,price:400000,len:26,h:6.4,cab:.2,wheels:[.12,.54,.66,.78,.9]}
+];
+const baht=v=>v===0?"ฟรี":"฿"+v.toLocaleString("en-US");
+document.getElementById("cartable").innerHTML=cars.map(c=>`<tr><td>${c.n}</td><td class="n">${c.cap} ชิ้น</td><td class="n">${c.spd}</td><td class="n">${baht(c.price)}</td></tr>`).join("");
+const s=document.getElementById("carsvg");
+const draw=()=>{
+const W=s.clientWidth,H=s.clientHeight,gap=W<520?10:26,total=cars.reduce((a,c)=>a+c.len,0);
+const scale=Math.min((W-gap*(cars.length+1))/total,(H-60)/7);
+const ground=H-34;let x=gap,out=`<line x1="0" y1="${ground}" x2="${W}" y2="${ground}" stroke="#e2b33c" stroke-width="2" stroke-dasharray="10 6"/>`;
+for(const c of cars){
+const w=c.len*scale,h=c.h*scale,r=Math.max(scale*1.1,5),y=ground-r;
+const bedTop=ground-h*.62,cabW=w*c.cab;
+out+=`<rect x="${x}" y="${bedTop}" width="${w}" height="${y-bedTop+r*.4}" rx="4" fill="#fff" opacity=".95"/>`;
+const fill=Math.min(1,c.cap/500*.9+.25);
+out+=`<rect x="${x+cabW+3}" y="${bedTop-h*.32*fill}" width="${w-cabW-6}" height="${h*.32*fill}" rx="3" fill="#c8ad7f"/>`;
+if(c.cab)out+=`<rect x="${x}" y="${ground-h}" width="${cabW}" height="${h-r*.6}" rx="5" fill="#fff"/><rect x="${x+cabW*.15}" y="${ground-h+h*.12}" width="${cabW*.62}" height="${h*.28}" rx="2" fill="#9fd0ee"/>`;
+for(const p of c.wheels)out+=`<circle cx="${x+w*p}" cy="${ground-r}" r="${r}" fill="#1d1d1f" stroke="#e2b33c" stroke-width="2"/>`;
+const label=W<520?c.cap:c.n;
+out+=`<text x="${x+w/2}" y="${ground+22}" text-anchor="middle" fill="#fff" font-family="Kanit,sans-serif" font-size="14">${label}</text>`;
+x+=w+gap;}
+s.innerHTML=out;};
+const ro=new ResizeObserver(draw);ro.observe(s);
+
+const odds=[["ธรรมดา",80,"#9a9a9a"],["ดี",14,"#3f9a46"],["หายาก",5,"#2f7fd6"],["มหากาพย์",.7,"#8a4fd1"],["ตำนาน",.3,"#d79a1e"]];
+document.getElementById("odds").innerHTML=odds.map(([n,p,c])=>`<div class="bar"><span>${n}</span><div class="t"><div class="f" style="width:${Math.max(p,1.2)}%;background:${c}"></div></div><span class="v">${p}%</span></div>`).join("");
+
+const shops=[
+{n:"ร้านรับซื้อของเก่า",d:30,c:"#3caa5a",take:"ขวด กระป๋อง กระดาษ เหล็ก ทองแดง (เครื่องใช้ไฟฟ้ารับเป็นเศษเหล็ก 25%)"},
+{n:"ร้านซ่อมเครื่องใช้ไฟฟ้า",d:114,c:"#3c78c8",take:"พัดลม ทีวี แบตรถ ราคาสูงกว่าปกติ 20%"},
+{n:"ร้านของเก่าโบราณ",d:241,c:"#9a5a32",take:"นาฬิกา แจกัน จักรยานเก่า ธนบัตรเก่า"},
+{n:"ร้านทอง",d:336,c:"#e2b33c",take:"สร้อยทอง ทองคำแท่งเท่านั้น"}
+];
+const max=360;
+document.getElementById("shopmarks").innerHTML=shops.map(sh=>`<div class="shop" style="left:${Math.min(sh.d/max*100,92)}%"><i style="background:${sh.c}"></i><span>${sh.n}</span></div>`).join("");
+document.getElementById("shoplist").innerHTML=shops.map(sh=>`<div><i style="background:${sh.c}"></i><b>${sh.n}</b><small>${sh.take}</small><em>~${sh.d} studs</em></div>`).join("");
+}
+</script>
+</body>
+</html>

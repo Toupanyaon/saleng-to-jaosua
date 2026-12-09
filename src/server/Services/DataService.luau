@@ -4,7 +4,12 @@
 
 local Players = game:GetService("Players")
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local ProfileStore = require(script.Parent.Parent.Packages.ProfileStore)
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Migrate = require(Shared.Data.Migrate)
+local Upgrades = require(Shared.Config.Upgrades)
 
 export type PlayerData = {
 	Cash: number,
@@ -21,6 +26,42 @@ export type PlayerData = {
 	PlaySeconds: number,
 	PurchaseIds: { string },
 	DataVersion: number,
+	-- Daily (version 2)
+	LastLoginDay: number,
+	StreakCount: number, -- 0..7 rewards claimed in the current run
+	StreakClaimedDay: number,
+	QuestDay: number,
+	Quests: { { id: string, progress: number, claimed: boolean } },
+	QuestBonusClaimed: boolean,
+	-- Zones
+	UnlockedZones: { [string]: boolean },
+	-- Empire
+	Empire: {
+		Level: number,
+		Workers: number,
+		Storage: { [string]: number },
+		MachineRecipe: string?,
+		MachineEndsAt: number,
+		LastSeen: number,
+	},
+	-- Boosts and shop
+	Potions: { luck: number, cash: number }, -- seconds left, counted only while in game
+	Cosmetics: { [string]: boolean },
+	EquippedHorn: string?,
+	EquippedSmoke: string?,
+	EquippedTitle: string?,
+	SpecialPaint: string?, -- cosmetic paint id in use; nil = PaintIndex
+	FreeSafes: number,
+	-- Onboarding
+	TutorialStep: number, -- 0 not started, 1..6 steps, 99 done or skipped
+	-- Referral
+	ReferredBy: number?,
+	ReferralRewarded: boolean,
+	PendingReferralRewards: number,
+	ReferralRewardsToday: number,
+	ReferralRewardsDay: number,
+	-- Events
+	EventItems: { [string]: boolean },
 }
 
 local TEMPLATE: PlayerData = {
@@ -37,7 +78,24 @@ local TEMPLATE: PlayerData = {
 	RaresFound = 0,
 	PlaySeconds = 0,
 	PurchaseIds = {},
-	DataVersion = 1,
+	DataVersion = Migrate.CURRENT_VERSION, -- new players start current; old saves run Migrate
+	LastLoginDay = 0,
+	StreakCount = 0,
+	StreakClaimedDay = 0,
+	QuestDay = 0,
+	Quests = {},
+	QuestBonusClaimed = false,
+	UnlockedZones = { community = true },
+	Empire = { Level = 0, Workers = 0, Storage = {}, MachineEndsAt = 0, LastSeen = 0 },
+	Potions = { luck = 0, cash = 0 },
+	Cosmetics = {},
+	FreeSafes = 0,
+	TutorialStep = 0,
+	ReferralRewarded = false,
+	PendingReferralRewards = 0,
+	ReferralRewardsToday = 0,
+	ReferralRewardsDay = 0,
+	EventItems = {},
 }
 
 local PLAYTIME_TICK = 5
@@ -86,6 +144,14 @@ local function onPlayerAdded(player: Player)
 
 	profile:AddUserId(player.UserId)
 	profile:Reconcile()
+	Migrate.run(profile.Data, function(vehicleId)
+		for i, tier in Upgrades.vehicles do
+			if tier.id == vehicleId then
+				return i
+			end
+		end
+		return 1
+	end)
 
 	profile.OnSessionEnd:Connect(function()
 		profiles[player] = nil
