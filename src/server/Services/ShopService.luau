@@ -7,16 +7,22 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Buyers = require(Shared.Config.Buyers)
 local NumberFormat = require(Shared.Economy.NumberFormat)
+local Daily = require(Shared.Config.Daily)
+local DailyLogic = require(Shared.Daily.DailyLogic)
+local Items = require(Shared.Config.Items)
 local Upgrades = require(Shared.Config.Upgrades)
 
 local CargoService = require(script.Parent.CargoService)
 local DataService = require(script.Parent.DataService)
 local PlayerStateService = require(script.Parent.PlayerStateService)
+local DailyService = require(script.Parent.DailyService)
 local VehicleService = require(script.Parent.VehicleService)
+local Clock = require(script.Parent.Parent.Clock)
 local Net = require(script.Parent.Parent.Net)
 
 local SHOP_TAG = "ScrapShop"
@@ -105,7 +111,13 @@ local function onSellItems(player: Player, shop: unknown, wanted: unknown)
 		end
 	end
 
-	local count, earned = CargoService:SellSelected(player, buyerIdOf(shopPart), clean, vehicleNear(player, shopPart))
+	local buyerId = buyerIdOf(shopPart)
+	local count, earned = CargoService:SellSelected(player, buyerId, clean, vehicleNear(player, shopPart))
+	if buyerId == "repairShop" then
+		DailyService:Progress(player, "sellRepair", earned)
+	elseif buyerId == "antiqueShop" then
+		DailyService:Progress(player, "sellAntique", count)
+	end
 	if count == 0 then
 		Net.Notify:FireClient(
 			player,
@@ -140,6 +152,86 @@ local function addSign(shop: BasePart, buyer: Buyers.Buyer)
 	title.Parent = sign
 end
 
+-- Today's prices on the shop front (SurfaceGui), rebuilt when the game day changes.
+local MAX_BOARD_LINES = 7
+
+local function fillPriceBoard(shop: BasePart, buyerId: string)
+	local gui = shop:FindFirstChild("PriceBoard")
+	local list = gui and gui:FindFirstChild("List", true)
+	if not list then
+		return
+	end
+	for _, child in list:GetChildren() do
+		if child:IsA("TextLabel") then
+			child:Destroy()
+		end
+	end
+	local buyer = Buyers.byId[buyerId]
+	local today = Clock.today()
+	local rows = {}
+	for itemId in buyer.prices do
+		local item = Items.byId[itemId]
+		local factor = DailyLogic.buyerFactor(today, buyerId, buyer.prices, itemId, Items.isFixedPrice, Daily)
+		if item and factor then
+			table.insert(
+				rows,
+				{ item = item, price = math.floor(item.value * factor), factor = factor / buyer.prices[itemId] }
+			)
+		end
+	end
+	table.sort(rows, function(a, b)
+		return a.price > b.price
+	end)
+	for i = 1, math.min(#rows, MAX_BOARD_LINES) do
+		local row = rows[i]
+		local hot = row.factor >= Daily.PRICE_HOT - 1e-6
+		local line = Instance.new("TextLabel")
+		line.Size = UDim2.new(1, 0, 0, 34)
+		line.LayoutOrder = i
+		line.BackgroundTransparency = 1
+		line.Font = Enum.Font.BuilderSansBold
+		line.TextScaled = true
+		line.TextXAlignment = Enum.TextXAlignment.Left
+		line.TextColor3 = if hot then Color3.fromRGB(255, 220, 90) else Color3.fromRGB(255, 250, 240)
+		line.Text =
+			string.format("%s%s  ฿%s", if hot then "🔥 " else "", row.item.name, NumberFormat.short(row.price))
+		line.Parent = list
+	end
+end
+
+local function addPriceBoard(shop: BasePart, buyerId: string)
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "PriceBoard"
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.Parent = shop
+	local frame = Instance.new("Frame")
+	frame.Size = UDim2.fromScale(1, 1)
+	frame.BackgroundColor3 = Color3.fromRGB(105, 14, 20)
+	frame.Parent = gui
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.new(1, -20, 0, 44)
+	title.Position = UDim2.fromOffset(10, 6)
+	title.BackgroundTransparency = 1
+	title.Font = Enum.Font.BuilderSansBold
+	title.TextScaled = true
+	title.TextColor3 = Color3.fromRGB(226, 179, 60)
+	title.Text = "ราคาวันนี้"
+	title.Parent = frame
+	local list = Instance.new("Frame")
+	list.Name = "List"
+	list.Size = UDim2.new(1, -20, 1, -60)
+	list.Position = UDim2.fromOffset(10, 54)
+	list.BackgroundTransparency = 1
+	list.Parent = frame
+	local layout = Instance.new("UIListLayout")
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, 2)
+	layout.Parent = list
+	fillPriceBoard(shop, buyerId)
+end
+
 local function registerShop(shop: Instance)
 	if not shop:IsA("BasePart") or registered[shop] then
 		return
@@ -147,6 +239,7 @@ local function registerShop(shop: Instance)
 	registered[shop] = true
 	local buyer = Buyers.byId[buyerIdOf(shop)]
 	addSign(shop, buyer)
+	addPriceBoard(shop, buyer.id)
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "SellPrompt"
@@ -215,6 +308,13 @@ local function onBuyUpgrade(player: Player, kind: unknown)
 end
 
 function ShopService:Start()
+	Workspace:GetAttributeChangedSignal("GameDay"):Connect(function()
+		for shop in registered do
+			if shop:IsA("BasePart") then
+				fillPriceBoard(shop, buyerIdOf(shop))
+			end
+		end
+	end)
 	for _, shop in CollectionService:GetTagged(SHOP_TAG) do
 		registerShop(shop)
 	end

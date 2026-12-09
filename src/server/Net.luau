@@ -5,6 +5,12 @@
 --   BuyUpgrade  client -> server  (kind: "Vehicle" | "Tool" | "Bag")  server picks the tier and price
 --   SummonVehicle client -> server ()                              spawn your vehicle next to you
 --   SetPaint    client -> server  (index 1..8)                     free vehicle paint
+--   SetSpecialPaint client -> server (paintId | "")               owned cosmetic paint, "" = none
+--   ShowDaily   server -> client  ()                               open the login-streak window
+--   ClaimDaily  client -> server  ()                               claim today's streak reward
+--   ClaimQuest  client -> server  (index 1..3)                     claim a finished daily quest
+--   DeliverQuest client -> server (index 1..3)                     hand in items for a delivery quest
+--   OpenFreeSafe client -> server ()                               use one free old-safe opening
 --   LootFound   server -> client  (itemId, safeContentId?, position)
 --   Notify      server -> client  (text, rarity?)                  toast message
 --   OpenShop    server -> client  (shop: BasePart, buyerId)        open the sell window
@@ -39,4 +45,10 @@ return {
 	SellItems = event("SellItems"),
 	SummonVehicle = event("SummonVehicle"),
 	SetPaint = event("SetPaint"),
+	SetSpecialPaint = event("SetSpecialPaint"),
+	ShowDaily = event("ShowDaily"),
+	ClaimDaily = event("ClaimDaily"),
+	ClaimQuest = event("ClaimQuest"),
+	DeliverQuest = event("DeliverQuest"),
+	OpenFreeSafe = event("OpenFreeSafe"),
 }

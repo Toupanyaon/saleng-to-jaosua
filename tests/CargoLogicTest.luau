@@ -86,6 +86,13 @@ local moved = CargoLogic.transfer(sack, truck, 3)
 assert(moved == 2 and #truck == 3 and #sack == 1 and sack[1] == "c", "only two items fit on the vehicle")
 assert(CargoLogic.transfer({}, truck, 10) == 0, "transferring an empty bag moves nothing")
 
+-- takeItems removes only the asked item, at most `count`.
+local mixedBag = { "copperWire", "can", "copperWire", "copperWire" }
+assert(CargoLogic.takeItems(mixedBag, "copperWire", 2) == 2, "should take two wires")
+assert(#mixedBag == 2 and mixedBag[1] == "can" and mixedBag[2] == "copperWire", "the can and one wire stay")
+assert(CargoLogic.takeItems(mixedBag, "copperWire", 5) == 1, "only one wire left to take")
+assert(CargoLogic.takeItems(mixedBag, "goldBar", 1) == 0, "missing items take nothing")
+
 -- mergeCounts adds per item.
 local merged = CargoLogic.mergeCounts({ can = 1, wire = 2 }, { can = 4 })
 assert(merged.can == 5 and merged.wire == 2, "merged counts should add up")

@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GamePasses = require(Shared.Config.GamePasses)
 local Multipliers = require(Shared.Economy.Multipliers)
+local Daily = require(Shared.Config.Daily)
 local Upgrades = require(Shared.Config.Upgrades)
 
 local DataService = require(script.Parent.DataService)
@@ -42,6 +43,13 @@ function BonusService:GetSources(player: Player): { Multipliers.Source }
 	if data then
 		local tool = Upgrades.tool(data.Tool)
 		table.insert(sources, { id = "tool:" .. tool.id, stat = "luck", kind = "mult", value = tool.luck })
+		-- Potions count down only while the player is in the game (see the tick in Start).
+		if data.Potions.luck > 0 then
+			table.insert(sources, { id = "potion:luck", stat = "luck", kind = "mult", value = Daily.POTION_MULTIPLIER })
+		end
+		if data.Potions.cash > 0 then
+			table.insert(sources, { id = "potion:cash", stat = "cash", kind = "mult", value = Daily.POTION_MULTIPLIER })
+		end
 	end
 	if BonusService:Owns(player, "doubleCash") then
 		table.insert(sources, { id = "gamepass:doubleCash", stat = "cash", kind = "mult", value = 2 })
@@ -73,6 +81,23 @@ function BonusService:Start()
 
 	Players.PlayerRemoving:Connect(function(player)
 		owned[player] = nil
+	end)
+
+	-- Potion countdown, once a second, only for players in this server. The HUD reads the
+	-- LuckPotion / CashPotion attributes (seconds left).
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			for _, player in Players:GetPlayers() do
+				local data = DataService:Get(player)
+				if data then
+					data.Potions.luck = math.max(data.Potions.luck - 1, 0)
+					data.Potions.cash = math.max(data.Potions.cash - 1, 0)
+					player:SetAttribute("LuckPotion", data.Potions.luck)
+					player:SetAttribute("CashPotion", data.Potions.cash)
+				end
+			end
+		end
 	end)
 end
 

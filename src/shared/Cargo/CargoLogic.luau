@@ -106,6 +106,21 @@ function CargoLogic.transfer(from: { string }, to: { string }, toCapacity: numbe
 	return moved
 end
 
+-- Removes up to `count` copies of one item. Returns how many were removed.
+function CargoLogic.takeItems(cargo: { string }, itemId: string, count: number): number
+	local removed = 0
+	local i = 1
+	while i <= #cargo and removed < count do
+		if cargo[i] == itemId then
+			table.remove(cargo, i)
+			removed += 1
+		else
+			i += 1
+		end
+	end
+	return removed
+end
+
 -- Sums two count tables (bag + vehicle) for display.
 function CargoLogic.mergeCounts(a: { [string]: number }, b: { [string]: number }): { [string]: number }
 	local merged = table.clone(a)

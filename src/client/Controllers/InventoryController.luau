@@ -5,6 +5,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
@@ -13,9 +14,12 @@ local CargoLogic = require(Shared:WaitForChild("Cargo"):WaitForChild("CargoLogic
 local Items = require(Config:WaitForChild("Items"))
 local NumberFormat = require(Shared:WaitForChild("Economy"):WaitForChild("NumberFormat"))
 
+local OpenFreeSafe = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("OpenFreeSafe") :: RemoteEvent
+
 local UI = script.Parent.Parent:WaitForChild("UI")
 local ItemTile = require(UI:WaitForChild("ItemTile"))
 local Theme = require(UI:WaitForChild("Theme"))
+local Prices = require(UI:WaitForChild("Prices"))
 local Window = require(UI:WaitForChild("Window"))
 
 local player = Players.LocalPlayer
@@ -28,6 +32,7 @@ local window: Window.Window
 local grid: ScrollingFrame
 local detail: ScrollingFrame
 local emptyLabel: TextLabel
+local safeButton: TextButton
 local selectedId: string? = nil
 
 local function decodeAttr(name: string): { [string]: number }
@@ -76,24 +81,25 @@ local function showDetail(itemId: string?, inBag: number, onVehicle: number)
 	)
 	Window.line(
 		detail,
-		"ร้านที่รับซื้อ (ราคาต่อชิ้น)",
+		"ร้านที่รับซื้อ (ราคาวันนี้ต่อชิ้น)",
 		{ color = Theme.gold, size = 17 }
 	)
 
-	local bestId = Buyers.bestFor(item.id)
+	local bestId = Prices.best(item.id)
 	local anyBuyer = false
 	for _, buyerId in Buyers.order do
-		local factor = Buyers.factor(buyerId, item.id)
-		if factor then
+		local price = Prices.unit(buyerId, item.id)
+		if price then
 			anyBuyer = true
 			local isBest = buyerId == bestId
 			Window.line(
 				detail,
 				string.format(
-					"%s %s  ฿%s",
+					"%s %s  ฿%s%s",
 					if isBest then "⭐" else "•",
 					Buyers.byId[buyerId].name,
-					NumberFormat.short(math.floor(item.value * factor))
+					NumberFormat.short(price),
+					if Prices.isHot(buyerId, item.id) then "  🔥" else ""
 				),
 				{
 					color = if isBest then Theme.goldLight else Theme.white,
@@ -195,6 +201,15 @@ function InventoryController:Init()
 		TextXAlignment = Enum.TextXAlignment.Center,
 	}, window.body)
 
+	-- Free old-safe openings (7-day login reward) are used from here.
+	safeButton = Theme.button("", "gold", window.title.Parent :: Instance)
+	safeButton.Size = UDim2.fromOffset(170, 40)
+	safeButton.Position = UDim2.new(1, -230, 0, 7)
+	safeButton.Visible = false
+	safeButton.Activated:Connect(function()
+		OpenFreeSafe:FireServer()
+	end)
+
 	toggle.Activated:Connect(function()
 		if window.frame.Visible then
 			InventoryController.Close()
@@ -204,10 +219,21 @@ function InventoryController:Init()
 	end)
 end
 
+local function refreshSafeButton()
+	local count = player:GetAttribute("FreeSafes")
+	local has = type(count) == "number" and count > 0
+	safeButton.Visible = has
+	safeButton.Text = if has then string.format("🔐 ตู้เซฟฟรี x%d", count :: number) else ""
+	window.title.Size = UDim2.new(1, if has then -250 else -80, 0, 38)
+end
+
 function InventoryController:Start()
 	for _, name in { "BagItems", "CargoItems", "BagCapacity", "CargoCapacity" } do
 		player:GetAttributeChangedSignal(name):Connect(refresh)
 	end
+	Workspace:GetAttributeChangedSignal("GameDay"):Connect(refresh)
+	refreshSafeButton()
+	player:GetAttributeChangedSignal("FreeSafes"):Connect(refreshSafeButton)
 end
 
 return InventoryController

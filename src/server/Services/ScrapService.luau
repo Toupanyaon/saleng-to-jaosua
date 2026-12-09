@@ -19,6 +19,7 @@ local WeightedTable = require(Shared.Loot.WeightedTable)
 local BonusService = require(script.Parent.BonusService)
 local CargoService = require(script.Parent.CargoService)
 local DataService = require(script.Parent.DataService)
+local DailyService = require(script.Parent.DailyService)
 local Net = require(script.Parent.Parent.Net)
 
 local PILE_TAG = "ScrapPile"
@@ -156,6 +157,18 @@ local function onDig(player: Player, pile: Pile)
 	Net.LootFound:FireClient(player, foundId, safeContentId, pile.part.Position)
 
 	local granted = Items.byId[grantId]
+	-- Daily quest progress (digs only; steals don't count).
+	DailyService:Progress(player, "dig", 1)
+	if pile.pileType == LootTables.EVENT_PILE_TYPE then
+		DailyService:Progress(player, "truckPile", 1)
+	end
+	local rank = Items.RARITY_ORDER[granted.rarity]
+	if rank >= Items.RARITY_ORDER.Uncommon then
+		DailyService:Progress(player, "findGood", 1)
+	end
+	if rank >= Items.RARITY_ORDER.Rare then
+		DailyService:Progress(player, "findRare", 1)
+	end
 	if granted.rarity == "Legendary" then
 		Net.Notify:FireAllClients(string.format("📢 %s เจอ %s!", player.DisplayName, granted.name), "Legendary")
 	end

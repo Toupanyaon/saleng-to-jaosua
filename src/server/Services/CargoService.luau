@@ -10,6 +10,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Buyers = require(Shared.Config.Buyers)
 local CargoLogic = require(Shared.Cargo.CargoLogic)
+local Daily = require(Shared.Config.Daily)
+local DailyLogic = require(Shared.Daily.DailyLogic)
 local Items = require(Shared.Config.Items)
 local NumberFormat = require(Shared.Economy.NumberFormat)
 local Upgrades = require(Shared.Config.Upgrades)
@@ -17,6 +19,7 @@ local Upgrades = require(Shared.Config.Upgrades)
 local BonusService = require(script.Parent.BonusService)
 local DataService = require(script.Parent.DataService)
 local PlayerStateService = require(script.Parent.PlayerStateService)
+local Clock = require(script.Parent.Parent.Clock)
 local Net = require(script.Parent.Parent.Net)
 
 local rng = Random.new()
@@ -26,11 +29,17 @@ end
 
 local CargoService = {}
 
+-- Price per item at this shop today (before player bonuses), or nil if refused.
 local function priceAt(buyerId: string): (string) -> number?
+	local buyer = Buyers.byId[buyerId]
+	local today = Clock.today()
 	return function(itemId: string): number?
-		local factor = Buyers.factor(buyerId, itemId)
 		local item = Items.byId[itemId]
-		return if factor and item then item.value * factor else nil
+		if not buyer or not item then
+			return nil
+		end
+		local factor = DailyLogic.buyerFactor(today, buyerId, buyer.prices, itemId, Items.isFixedPrice, Daily)
+		return if factor then item.value * factor else nil
 	end
 end
 

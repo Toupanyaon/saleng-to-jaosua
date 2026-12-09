@@ -45,6 +45,15 @@ function PlayerStateService:Refresh(player: Player)
 	-- Upgrades and collection
 	player:SetAttribute("VehicleId", vehicle.id)
 	player:SetAttribute("PaintIndex", Upgrades.paintIndex(data.PaintIndex))
+	player:SetAttribute("SpecialPaint", data.SpecialPaint or "")
+	local owned = {}
+	for id, has in data.Cosmetics do
+		if has then
+			table.insert(owned, id)
+		end
+	end
+	table.sort(owned)
+	player:SetAttribute("Cosmetics", table.concat(owned, ","))
 	player:SetAttribute("ToolId", tool.id)
 	player:SetAttribute("DigTime", tool.digTime)
 	player:SetAttribute("FoundItems", CollectionLogic.encode(data.Index))

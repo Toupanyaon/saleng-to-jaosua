@@ -11,6 +11,7 @@ export type ItemDef = {
 	value: number,
 	icon: string, -- emoji placeholder until real art is uploaded
 	imageId: string?, -- rbxassetid://... once uploaded; the UI prefers it over the emoji
+	fixedPrice: boolean?, -- factory and event goods: no daily price changes
 }
 
 local byId: { [string]: ItemDef } = {}
@@ -60,8 +61,14 @@ for itemId, assetId in IMAGE_IDS do
 	end
 end
 
+local function isFixedPrice(itemId: string): boolean
+	local item = byId[itemId]
+	return item ~= nil and item.fixedPrice == true
+end
+
 return {
 	byId = byId,
+	isFixedPrice = isFixedPrice,
 	IMAGE_IDS = IMAGE_IDS,
 
 	SAFE_ID = "oldSafe",

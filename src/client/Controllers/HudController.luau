@@ -18,6 +18,11 @@ local BuyUpgrade = Remotes:WaitForChild("BuyUpgrade") :: RemoteEvent
 local Notify = Remotes:WaitForChild("Notify") :: RemoteEvent
 local SummonVehicle = Remotes:WaitForChild("SummonVehicle") :: RemoteEvent
 local SetPaint = Remotes:WaitForChild("SetPaint") :: RemoteEvent
+local SetSpecialPaint = Remotes:WaitForChild("SetSpecialPaint") :: RemoteEvent
+
+local Buyers = require(Shared:WaitForChild("Config"):WaitForChild("Buyers"))
+local Cosmetics = require(Shared:WaitForChild("Config"):WaitForChild("Cosmetics"))
+local Prices = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Prices"))
 
 local player = Players.LocalPlayer
 
@@ -34,6 +39,10 @@ local garage: Frame
 type Row = { text: TextLabel, button: TextButton }
 local rows: { [string]: Row } = {}
 local swatches: { TextButton } = {}
+local boostLabel: TextLabel
+local tickerLabel: TextLabel
+local specialHolder: Frame
+local tickerIndex = 0
 
 local function attr(name: string, default: any): any
 	local value = player:GetAttribute(name)
@@ -120,13 +129,75 @@ local function refresh()
 	setRow(rows.Tool, "เครื่องมือ", tool.name, Upgrades.nextTool(tool.id))
 	setRow(rows.Bag, "กระสอบ", bag.name, Upgrades.nextBag(bag.id))
 
+	local special = attr("SpecialPaint", "")
 	local paint = Upgrades.paintIndex(attr("PaintIndex", 1))
 	for i, swatch in swatches do
 		local stroke = swatch:FindFirstChildOfClass("UIStroke")
 		if stroke then
-			stroke.Color = if i == paint then Theme.white else Theme.redDeep
-			stroke.Thickness = if i == paint then 3 else 1
+			local selected = special == "" and i == paint
+			stroke.Color = if selected then Theme.white else Theme.redDeep
+			stroke.Thickness = if selected then 3 else 1
 		end
+	end
+
+	-- Owned special paints (login reward, shop).
+	for _, child in specialHolder:GetChildren() do
+		if child:IsA("GuiButton") then
+			child:Destroy()
+		end
+	end
+	local owned = string.split(attr("Cosmetics", ""), ",")
+	local order = 0
+	for _, id in owned do
+		local cosmetic = Cosmetics.byId[id]
+		if cosmetic and cosmetic.kind == "paint" and cosmetic.color then
+			order += 1
+			local swatch = Instance.new("TextButton")
+			swatch.Text = ""
+			swatch.Size = UDim2.fromOffset(28, 28)
+			swatch.BackgroundColor3 = Color3.fromRGB(cosmetic.color[1], cosmetic.color[2], cosmetic.color[3])
+			swatch.LayoutOrder = order
+			swatch.Parent = specialHolder
+			Theme.corner(swatch, 14)
+			local stroke = Instance.new("UIStroke")
+			stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+			stroke.Color = if special == id then Theme.white else Theme.gold
+			stroke.Thickness = if special == id then 3 else 1.5
+			stroke.Parent = swatch
+			swatch.Activated:Connect(function()
+				SetSpecialPaint:FireServer(if special == id then "" else id)
+			end)
+		end
+	end
+	specialHolder.Parent.Visible = order > 0
+end
+
+local function refreshBoosts()
+	local parts = {}
+	local luck, cash = attr("LuckPotion", 0), attr("CashPotion", 0)
+	if luck > 0 then
+		table.insert(parts, string.format("🍀 โชค x2 %d:%02d", luck // 60, luck % 60))
+	end
+	if cash > 0 then
+		table.insert(parts, string.format("💸 เงิน x2 %d:%02d", cash // 60, cash % 60))
+	end
+	boostLabel.Text = table.concat(parts, "   ")
+	boostLabel.Parent.Visible = #parts > 0
+end
+
+-- Rotates through today's hot item at each shop.
+local function tick()
+	tickerIndex = tickerIndex % #Buyers.order + 1
+	local buyerId = Buyers.order[tickerIndex]
+	local hot = Prices.hotItem(buyerId)
+	local item = hot and Items.byId[hot]
+	if item then
+		tickerLabel.Text = string.format(
+			"🔥 ราคาวันนี้ %s: %s +%d%%",
+			Buyers.byId[buyerId].name,
+			item.name,
+			Prices.HOT_PERCENT
+		)
 	end
 end
 
@@ -185,8 +256,8 @@ function HudController:Init()
 
 	-- Garage: upgrades and paint.
 	garage = Instance.new("Frame")
-	garage.Size = UDim2.fromOffset(400, 214)
-	garage.Position = UDim2.new(0, 12, 1, -284)
+	garage.Size = UDim2.fromOffset(400, 258)
+	garage.Position = UDim2.new(0, 12, 1, -328)
 	garage.Visible = false
 	garage.Parent = gui
 	Theme.panel(garage)
@@ -236,6 +307,46 @@ function HudController:Init()
 		swatches[i] = swatch
 	end
 
+	local specialRow = Instance.new("Frame")
+	specialRow.Size = UDim2.new(1, 0, 0, 34)
+	specialRow.BackgroundTransparency = 1
+	specialRow.LayoutOrder = 5
+	specialRow.Visible = false
+	specialRow.Parent = garage
+	Theme.label({ Size = UDim2.new(0, 70, 1, 0), Text = "สีพิเศษ" }, specialRow)
+	specialHolder = Instance.new("Frame")
+	specialHolder.Size = UDim2.new(1, -74, 1, 0)
+	specialHolder.Position = UDim2.fromOffset(74, 0)
+	specialHolder.BackgroundTransparency = 1
+	specialHolder.Parent = specialRow
+	local specialLayout = Instance.new("UIListLayout")
+	specialLayout.FillDirection = Enum.FillDirection.Horizontal
+	specialLayout.Padding = UDim.new(0, 6)
+	specialLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	specialLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	specialLayout.Parent = specialHolder
+
+	-- Boost timers and today's hot prices, under the stats panel.
+	local boostPanel = Instance.new("Frame")
+	boostPanel.Size = UDim2.fromOffset(230, 32)
+	boostPanel.Position = UDim2.fromOffset(12, 172)
+	boostPanel.Visible = false
+	boostPanel.Parent = gui
+	Theme.panel(boostPanel, Theme.redDeep)
+	boostLabel = Theme.label(
+		{ Size = UDim2.new(1, -16, 1, -6), Position = UDim2.fromOffset(8, 3), TextColor3 = Theme.goldLight },
+		boostPanel
+	)
+	local tickerPanel = Instance.new("Frame")
+	tickerPanel.Size = UDim2.fromOffset(230, 34)
+	tickerPanel.Position = UDim2.fromOffset(12, 132)
+	tickerPanel.Parent = gui
+	Theme.panel(tickerPanel, Theme.redDeep)
+	tickerLabel = Theme.label(
+		{ Size = UDim2.new(1, -16, 1, -8), Position = UDim2.fromOffset(8, 4), TextColor3 = Theme.goldLight },
+		tickerPanel
+	)
+
 	local garageButton = bottomButton("⬆️ อัปเกรด", 12, 140, gui)
 	garageButton.Activated:Connect(function()
 		garage.Visible = not garage.Visible
@@ -248,7 +359,21 @@ end
 
 function HudController:Start()
 	refresh()
-	player.AttributeChanged:Connect(refresh)
+	player.AttributeChanged:Connect(function(name)
+		if name == "LuckPotion" or name == "CashPotion" then
+			refreshBoosts()
+		else
+			refresh()
+		end
+	end)
+	refreshBoosts()
+	tick()
+	task.spawn(function()
+		while true do
+			task.wait(4)
+			tick()
+		end
+	end)
 	Notify.OnClientEvent:Connect(function(text: unknown, kind: unknown)
 		if type(text) == "string" then
 			HudController.Toast(text, if type(kind) == "string" then kind else nil)

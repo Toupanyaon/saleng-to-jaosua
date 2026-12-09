@@ -14,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Items = require(Shared.Config.Items)
+local Cosmetics = require(Shared.Config.Cosmetics)
 local Upgrades = require(Shared.Config.Upgrades)
 
 local CargoService = require(script.Parent.CargoService)
@@ -81,9 +82,15 @@ function VehicleService:OnSpawned(callback: (Player, Model) -> ())
 	table.insert(spawnedCallbacks, callback)
 end
 
-local function paintColor(data: DataService.PlayerData): Color3
+-- The player's vehicle paint: an owned cosmetic paint if one is selected, else a free color.
+local function paintColor(data: DataService.PlayerData): (Color3, Enum.Material?)
+	local special = data.SpecialPaint and Cosmetics.byId[data.SpecialPaint]
+	if special and special.kind == "paint" and special.color and data.Cosmetics[special.id] then
+		local material = special.material and (Enum.Material :: any)[special.material]
+		return Color3.fromRGB(special.color[1], special.color[2], special.color[3]), material
+	end
 	local rgb = Upgrades.PAINT_COLORS[Upgrades.paintIndex(data.PaintIndex)]
-	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+	return Color3.fromRGB(rgb[1], rgb[2], rgb[3]), nil
 end
 
 local function updatePile(player: Player, data: DataService.PlayerData)
@@ -283,10 +290,11 @@ local function spawnVehicle(player: Player, at: CFrame?): Model?
 	local vehicleId = Upgrades.vehicle(data.Vehicle).id
 	local tier = Upgrades.vehicle(vehicleId)
 	-- Chassis center sits half its height above the ground.
-	local probe = VehicleBuilder.build(vehicleId, paintColor(data), CFrame.new())
+	local paint, material = paintColor(data)
+	local probe = VehicleBuilder.build(vehicleId, paint, CFrame.new())
 	local halfHeight = (probe.PrimaryPart :: BasePart).Size.Y / 2
 	probe:Destroy()
-	local model = VehicleBuilder.build(vehicleId, paintColor(data), base * CFrame.new(0, halfHeight + 0.1, 0))
+	local model = VehicleBuilder.build(vehicleId, paint, base * CFrame.new(0, halfHeight + 0.1, 0), material)
 	model.Name = player.Name .. "_Vehicle"
 	model:SetAttribute("OwnerUserId", player.UserId)
 	model:SetAttribute("VehicleId", vehicleId)
@@ -351,6 +359,37 @@ local function onSetPaint(player: Player, index: unknown)
 		return
 	end
 	data.PaintIndex = Upgrades.paintIndex(index)
+	data.SpecialPaint = nil -- picking a free color takes off any special paint
+	local model = VehicleService:Get(player)
+	if model then
+		VehicleBuilder.repaint(model, paintColor(data))
+	end
+	PlayerStateService:Refresh(player)
+end
+
+-- Owned cosmetic paints (login reward, shop). "" switches back to the free color.
+local function onSetSpecialPaint(player: Player, paintId: unknown)
+	if type(paintId) ~= "string" or #paintId > 40 then
+		return
+	end
+	local now = os.clock()
+	if now - (lastPaint[player] or 0) < PAINT_COOLDOWN then
+		return
+	end
+	lastPaint[player] = now
+	local data = DataService:Get(player)
+	if not data then
+		return
+	end
+	if paintId == "" then
+		data.SpecialPaint = nil
+	else
+		local cosmetic = Cosmetics.byId[paintId]
+		if not cosmetic or cosmetic.kind ~= "paint" or not data.Cosmetics[paintId] then
+			return
+		end
+		data.SpecialPaint = paintId
+	end
 	local model = VehicleService:Get(player)
 	if model then
 		VehicleBuilder.repaint(model, paintColor(data))
@@ -361,6 +400,7 @@ end
 function VehicleService:Start()
 	Net.SummonVehicle.OnServerEvent:Connect(onSummon)
 	Net.SetPaint.OnServerEvent:Connect(onSetPaint)
+	Net.SetSpecialPaint.OnServerEvent:Connect(onSetSpecialPaint)
 	PlayerStateService:OnRefresh(updatePile)
 	PlayerStateService:OnRefresh(function(player)
 		refreshPrompts(player)

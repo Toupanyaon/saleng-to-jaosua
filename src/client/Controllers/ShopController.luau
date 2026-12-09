@@ -7,6 +7,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
@@ -22,6 +23,7 @@ local SellItems = Remotes:WaitForChild("SellItems") :: RemoteEvent
 local UI = script.Parent.Parent:WaitForChild("UI")
 local ItemTile = require(UI:WaitForChild("ItemTile"))
 local Theme = require(UI:WaitForChild("Theme"))
+local Prices = require(UI:WaitForChild("Prices"))
 local Window = require(UI:WaitForChild("Window"))
 
 local player = Players.LocalPlayer
@@ -60,12 +62,7 @@ end
 
 -- Price per item at this shop before bonuses, or nil if refused.
 local function unitPrice(itemId: string): number?
-	local factor = currentBuyerId and Buyers.factor(currentBuyerId, itemId)
-	local item = Items.byId[itemId]
-	if factor and item then
-		return math.floor(item.value * factor)
-	end
-	return nil
+	return if currentBuyerId then Prices.unit(currentBuyerId, itemId) else nil
 end
 
 local function refresh()
@@ -88,7 +85,14 @@ local function refresh()
 		end
 		local tile = ItemTile.create(Items.byId[itemId], {
 			count = count,
-			footer = if price then "฿" .. NumberFormat.short(price) .. "/ชิ้น" else "ไม่รับ",
+			footer = if not price
+				then "ไม่รับ"
+				elseif currentBuyerId and Prices.isHot(currentBuyerId, itemId) then string.format(
+					"🔥 ฿%s +%d%%",
+					NumberFormat.short(price),
+					Prices.HOT_PERCENT
+				)
+				else "฿" .. NumberFormat.short(price) .. "/ชิ้น",
 			dimmed = price == nil,
 			selected = itemId == selectedId,
 			-- Items this shop buys come first.
@@ -265,6 +269,7 @@ function ShopController:Start()
 	end)
 	player:GetAttributeChangedSignal("CargoItems"):Connect(refresh)
 	player:GetAttributeChangedSignal("BagItems"):Connect(refresh)
+	Workspace:GetAttributeChangedSignal("GameDay"):Connect(refresh)
 
 	-- Walking away (or the shop disappearing) closes the window.
 	local elapsed = 0

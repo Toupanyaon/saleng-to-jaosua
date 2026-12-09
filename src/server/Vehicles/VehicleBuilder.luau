@@ -205,7 +205,7 @@ local function decoration(model: Model, chassis: BasePart, size: Vector3, offset
 end
 
 -- Builds the model at `pivot` (chassis center). Unknown ids fall back to the first tier.
-function VehicleBuilder.build(vehicleId: string, paint: Color3, pivot: CFrame): Model
+function VehicleBuilder.build(vehicleId: string, paint: Color3, pivot: CFrame, paintMaterial: Enum.Material?): Model
 	local spec = SPECS[vehicleId] or SPECS.saleng
 
 	local model = Instance.new("Model")
@@ -230,6 +230,7 @@ function VehicleBuilder.build(vehicleId: string, paint: Color3, pivot: CFrame): 
 		if spec_.role == "paint" then
 			part.Name = "Paint"
 			part.Color = paint
+			part.Material = paintMaterial or Enum.Material.SmoothPlastic
 		elseif spec_.role == "glass" then
 			part.Color = COLORS.glass
 			part.Transparency = 0.45
@@ -354,10 +355,11 @@ function VehicleBuilder.setPile(model: Model, fraction: number, glow: boolean)
 end
 
 -- The vehicle's paint parts take a new color.
-function VehicleBuilder.repaint(model: Model, paint: Color3)
+function VehicleBuilder.repaint(model: Model, paint: Color3, paintMaterial: Enum.Material?)
 	for _, part in model:GetChildren() do
 		if part:IsA("BasePart") and part.Name == "Paint" then
 			part.Color = paint
+			part.Material = paintMaterial or Enum.Material.SmoothPlastic
 		end
 	end
 end
