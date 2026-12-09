@@ -69,4 +69,49 @@ for _, pileType in pileOrder do
 	assert(median > 0, pileType .. ": median dig is worth nothing")
 end
 
+-- Playtime targets (docs/plan/claude-code-prompt.md 4.6) for a free player with no boosts.
+local Empire = require("../src/shared/Config/Empire")
+local Progression = require("./Progression")
+local events = Progression.simulate(40)
+local function at(name: string): string
+	local hours = Progression.timeOf(events, name)
+	if not hours then
+		return "ไม่ถึงใน 40 ชม."
+	end
+	return if hours < 1 then string.format("%.1f นาที", hours * 60) else string.format("%.1f ชม.", hours)
+end
+print("  playtime targets (free player, model in tests/Progression.luau):")
+print(
+	string.format(
+		"    ไม้เขี่ย          %-14s เป้า <= 2 นาที",
+		at("ไม้เขี่ย")
+	)
+)
+print(string.format("    สิบล้อ            %-14s เป้า 6-8 ชม.", at("สิบล้อ")))
+local targets = { 10, 18, 30 }
+for level = 1, 3 do
+	local name = "อาณาจักร " .. Empire.levels[level + 1].name
+	print(
+		string.format(
+			"    อาณาจักร ระดับ %d   %-14s เป้า ~%d ชม.",
+			level,
+			at(name),
+			targets[level]
+		)
+	)
+end
+local perWorker = Progression.workerIncomePerHour()
+for n = 1, #Empire.WORKER_PRICES do
+	local payback = Empire.workerPrice(n) / perWorker
+	print(
+		string.format(
+			"    ลูกน้องคนที่ %d      คืนทุน %.2f ชม. (฿%d/ชม. ขายที่ลาน)",
+			n,
+			payback,
+			perWorker
+		)
+	)
+	assert(payback <= 2, "worker " .. n .. " takes more than 2 hours to pay back")
+end
+
 return nil

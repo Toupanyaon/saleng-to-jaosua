@@ -140,6 +140,21 @@ return {
 		{ id = "goldBar", weight = 5, luckScaled = true },
 	} :: { Entry },
 
+	-- Empire workers (one item per worker every Empire.WORKER_INTERVAL seconds): the household pile
+	-- without the gold necklace and the safe; the 0.3 they freed goes to plastic bottles.
+	-- No pity, not added to the collection book, never announced.
+	worker = {
+		{ id = "plasticBottle", weight = 30.3 },
+		{ id = "can", weight = 25 },
+		{ id = "newspaper", weight = 15 },
+		{ id = "cardboard", weight = 10 },
+		{ id = "copperWire", weight = 8 },
+		{ id = "steelBar", weight = 6 },
+		{ id = "oldFan", weight = 3, luckScaled = true },
+		{ id = "oldBicycle", weight = 2, luckScaled = true },
+		{ id = "antiqueClock", weight = 0.7, luckScaled = true },
+	} :: { Entry },
+
 	FIRST_DIG_ITEM = "copperWire", -- a player's first dig ever
 	PITY_LIMIT = 150, -- digs without a luckScaled drop before one is guaranteed
 	EARLY_PITY_LIMIT = 40, -- same, until the player has found their first Rare+
