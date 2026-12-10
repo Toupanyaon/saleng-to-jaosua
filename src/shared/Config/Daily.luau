@@ -31,7 +31,10 @@ return {
 		motorSaleng = 3,
 		pickup = 10,
 		sixWheeler = 40,
+		craneTruck = 80,
 		tenWheeler = 150,
+		trailerTruck = 250,
+		jaosuaTruck = 400,
 	} :: { [string]: number },
 
 	-- 7-day login streak, index = streak day

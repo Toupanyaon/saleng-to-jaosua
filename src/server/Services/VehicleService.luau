@@ -24,11 +24,13 @@ local VehicleBuilder = require(script.Parent.Parent.Vehicles.VehicleBuilder)
 local Net = require(script.Parent.Parent.Net)
 
 local SUMMON_COOLDOWN = 8
+local PLOT_SUMMON_COOLDOWN = 1
 local PROMPT_RANGE = 10
 local PAINT_COOLDOWN = 0.5
 
 local vehicles: { [Player]: Model } = {}
 local lastSummon: { [Player]: number } = {}
+local lastPlotSummon: { [Player]: number } = {}
 local lastPaint: { [Player]: number } = {}
 local spawnedCallbacks: { (Player, Model) -> () } = {}
 
@@ -99,14 +101,18 @@ local function updatePile(player: Player, data: DataService.PlayerData)
 		return
 	end
 	local glow = false
+	local factoryGoods = 0
 	for _, itemId in data.Cargo do
 		local item = Items.byId[itemId]
 		if item and item.rarity == "Legendary" then
 			glow = true
-			break
+		end
+		if item and item.factory then
+			factoryGoods += 1
 		end
 	end
 	VehicleBuilder.setPile(model, #data.Cargo / Upgrades.vehicle(data.Vehicle).capacity, glow)
+	VehicleBuilder.setCrates(model, factoryGoods)
 end
 
 local function rootPart(player: Player): BasePart?
@@ -324,6 +330,22 @@ function VehicleService:Rebuild(player: Player)
 	spawnVehicle(player, CFrame.new(ground) * CFrame.fromOrientation(0, yaw, 0))
 end
 
+-- Brings the vehicle to a spot on the player's plot: no waiting, unlike the summon button
+-- (PLOT_SUMMON_COOLDOWN only stops spamming rebuilds). Returns whether it came.
+function VehicleService:SummonAt(player: Player, at: CFrame): boolean
+	local now = os.clock()
+	if now - (lastPlotSummon[player] or -math.huge) < PLOT_SUMMON_COOLDOWN then
+		return false
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 or humanoid.SeatPart then
+		return false
+	end
+	lastPlotSummon[player] = now
+	return spawnVehicle(player, at) ~= nil
+end
+
 local function onSummon(player: Player)
 	local now = os.clock()
 	if now - (lastSummon[player] or -math.huge) < SUMMON_COOLDOWN then
@@ -413,6 +435,7 @@ function VehicleService:Start()
 		end
 		vehicles[player] = nil
 		lastSummon[player] = nil
+		lastPlotSummon[player] = nil
 		lastPaint[player] = nil
 	end)
 end

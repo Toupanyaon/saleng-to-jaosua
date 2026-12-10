@@ -7,7 +7,10 @@
 -- | temple district (400..700). The walls span the whole baseplate, so the gates are the only way.
 
 local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
+
+local Empire = require(ReplicatedStorage:WaitForChild("Shared").Config.Empire)
 
 local DevMapService = {}
 
@@ -132,6 +135,26 @@ function DevMapService:Start()
 			CanTouch = false,
 		}, folder)
 		CollectionService:AddTag(spot, "EventSpawn")
+	end
+
+	-- Eight empire plots behind the shops: two rows facing a shared lane.
+	for i = 1, Empire.PLOT_COUNT do
+		local column = (i - 1) % 4
+		local frontRow = i <= 4
+		local position = Vector3.new(-90 + column * 60, -0.05, if frontRow then -110 else -190)
+		local spot = part({
+			Name = "PlotSpot" .. i,
+			Size = Vector3.new(44, 0.2, 44),
+			-- The plot's front (-Z) faces the lane between the rows.
+			CFrame = CFrame.new(position) * CFrame.Angles(0, if frontRow then 0 else math.pi, 0),
+			Color = Color3.fromRGB(150, 130, 100),
+			Material = Enum.Material.Ground,
+			-- Paint on the ground: a raised edge would stop the vehicles.
+			CanCollide = false,
+			CanQuery = false,
+		}, folder)
+		spot:SetAttribute("PlotIndex", i)
+		CollectionService:AddTag(spot, "PlotSpot")
 	end
 
 	-- Zones: a transparent volume over each, and a wall with one gate between neighbours.

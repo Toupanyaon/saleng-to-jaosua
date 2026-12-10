@@ -55,4 +55,11 @@ return {
 	OpenZoneGate = event("OpenZoneGate"),
 	UnlockZone = event("UnlockZone"),
 	ZoneUnlocked = event("ZoneUnlocked"),
+	-- Empire: server opens the window at the plot's board; client sends an action; server tells
+	-- the client about offline earnings and plays the construction scene for everyone.
+	OpenEmpire = event("OpenEmpire"),
+	EmpireAction = event("EmpireAction"),
+	EmpireOffline = event("EmpireOffline"),
+	EmpireBuilt = event("EmpireBuilt"),
+	EmpireEnding = event("EmpireEnding"),
 }

@@ -22,6 +22,16 @@ function Window.open(window: Window)
 	end
 end
 
+-- Whether any window is showing (pop-ups wait their turn instead of replacing it).
+function Window.anyOpen(): boolean
+	for _, frame in allFrames do
+		if frame.Visible then
+			return true
+		end
+	end
+	return false
+end
+
 function Window.create(parent: Instance, titleText: string): Window
 	local frame = Instance.new("Frame")
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)

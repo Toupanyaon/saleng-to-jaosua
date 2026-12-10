@@ -3,6 +3,7 @@
 -- Two places hold items:
 --   Data.Bag    carried on foot; digs land here; never stolen
 --   Data.Cargo  on the player's vehicle; filled by loading the bag; stolen from when parked
+-- (EmpireService moves items between these and the base's storage.)
 -- All rules come from Shared/Cargo/CargoLogic.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -41,6 +42,11 @@ local function priceAt(buyerId: string): (string) -> number?
 		local factor = DailyLogic.buyerFactor(today, buyerId, buyer.prices, itemId, Items.isFixedPrice, Daily)
 		return if factor then item.value * factor else nil
 	end
+end
+
+-- The same, for other services that sell things (the empire's yard).
+function CargoService:PriceAt(buyerId: string): (string) -> number?
+	return priceAt(buyerId)
 end
 
 function CargoService:BagFreeSpace(player: Player): number

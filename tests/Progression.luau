@@ -11,6 +11,9 @@ local SHOP_DISTANCE = 250 -- studs, one way, from the piles to the shops
 local SELL_SECONDS = 10 -- parking, opening the shop, selling
 local CYCLE_CAP = 60 -- trips at most this many items long (players sell before a 500-item truck is full)
 
+local HAUL_SECONDS = 25 -- per truckload of empire goods, besides the drive: loading and selling
+local SESSION_HOURS = 1 -- play per day: the rest of the day, workers earn offline
+
 local Buyers = require("../src/shared/Config/Buyers")
 local Daily = require("../src/shared/Config/Daily")
 local Empire = require("../src/shared/Config/Empire")
@@ -62,17 +65,11 @@ function Progression.evPerDig(entries: { LootTables.Entry }, luck: number, unloc
 	return sum / total
 end
 
--- Cash per hour from one worker, selling at the yard (half of the scrap shop's price).
-function Progression.workerIncomePerHour(): number
-	local total, sum = 0, 0
-	for _, entry in LootTables.worker do
-		total += entry.weight
-		local factor = Buyers.byId.scrapShop.prices[entry.id]
-		if factor then
-			sum += entry.weight * Items.byId[entry.id].value * factor * DAILY_MEAN * Empire.YARD_PRICE_FACTOR
-		end
-	end
-	return sum / total * 3600 / Empire.WORKER_INTERVAL
+-- Cash per hour from one worker at an empire level, sold at the best unlocked shops.
+function Progression.workerIncomePerHour(level: number, unlocked: { [string]: boolean }): number
+	return Progression.evPerDig(LootTables.workers[Empire.level(level).workerLoot], 1, unlocked)
+		* 3600
+		/ Empire.WORKER_INTERVAL
 end
 
 export type Event = { name: string, hours: number }
@@ -86,6 +83,7 @@ function Progression.simulate(maxHours: number, overrides: Overrides?): { Event 
 	local unlocked: { [string]: boolean } = { [Zones.DEFAULT_ID] = true }
 	local level, workers = 0, 0
 	local events: { Event } = {}
+	local session = 0
 	local function log(name: string)
 		table.insert(events, { name = name, hours = t / 3600 })
 	end
@@ -191,8 +189,21 @@ function Progression.simulate(maxHours: number, overrides: Overrides?): { Event 
 			+ math.ceil(items / b.capacity) * LOAD_SECONDS
 			+ 2 * SHOP_DISTANCE / v.maxSpeed
 			+ SELL_SECONDS
-		cash += items * best + workers * Progression.workerIncomePerHour() * seconds / 3600
-		t += seconds
+		-- Workers: what they made during this trip, plus what they stored offline at the start of
+		-- each day's session, hauled to the shops by the truckload.
+		local perHour = workers * 3600 / Empire.WORKER_INTERVAL
+		local workerItems = perHour * seconds / 3600
+		if t >= session * SESSION_HOURS * 3600 then
+			session += 1
+			if session > 1 then
+				local offline = math.min(24 * 3600 - SESSION_HOURS * 3600, Empire.OFFLINE_CAP_SECONDS)
+					* Empire.OFFLINE_RATE
+				workerItems += math.min(perHour * offline / 3600, Empire.level(level).storage)
+			end
+		end
+		local each = Progression.workerIncomePerHour(level, unlocked) * Empire.WORKER_INTERVAL / 3600
+		cash += items * best + workerItems * each
+		t += seconds + workerItems / v.capacity * (2 * SHOP_DISTANCE / v.maxSpeed + HAUL_SECONDS)
 
 		-- Buy the cheapest thing available, repeatedly, while affordable.
 		while true do

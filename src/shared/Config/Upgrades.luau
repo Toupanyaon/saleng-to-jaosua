@@ -27,7 +27,31 @@ local vehicles: { Vehicle } = {
 	},
 	{ id = "pickup", name = "กระบะ", capacity = 80, maxSpeed = 40, turnRate = 1.9, price = 4000 },
 	{ id = "sixWheeler", name = "หกล้อ", capacity = 200, maxSpeed = 45, turnRate = 1.5, price = 40000 },
-	{ id = "tenWheeler", name = "สิบล้อ", capacity = 500, maxSpeed = 50, turnRate = 1.2, price = 400000 },
+	{
+		id = "craneTruck",
+		name = "รถเฮี๊ยบ",
+		capacity = 320,
+		maxSpeed = 47,
+		turnRate = 1.4,
+		price = 600000,
+	},
+	{ id = "tenWheeler", name = "สิบล้อ", capacity = 500, maxSpeed = 50, turnRate = 1.2, price = 3500000 },
+	{
+		id = "trailerTruck",
+		name = "รถพ่วง",
+		capacity = 800,
+		maxSpeed = 54,
+		turnRate = 1.1,
+		price = 4200000,
+	},
+	{
+		id = "jaosuaTruck",
+		name = "รถเจ้าสัว",
+		capacity = 1200,
+		maxSpeed = 60,
+		turnRate = 1.2,
+		price = 9500000,
+	},
 }
 
 local tools: { Tool } = {

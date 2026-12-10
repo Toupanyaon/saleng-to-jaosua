@@ -69,49 +69,46 @@ for _, pileType in pileOrder do
 	assert(median > 0, pileType .. ": median dig is worth nothing")
 end
 
--- Playtime targets (docs/plan/claude-code-prompt.md 4.6) for a free player with no boosts.
+-- The two-month path (docs/GAME_DESIGN.md): a free player with no boosts, one hour a day, so hours
+-- of play read as days. Fails when a price change moves a milestone far from its target.
 local Empire = require("../src/shared/Config/Empire")
 local Progression = require("./Progression")
-local events = Progression.simulate(40)
-local function at(name: string): string
-	local hours = Progression.timeOf(events, name)
-	if not hours then
-		return "ไม่ถึงใน 40 ชม."
-	end
-	return if hours < 1 then string.format("%.1f นาที", hours * 60) else string.format("%.1f ชม.", hours)
-end
-print("  playtime targets (free player, model in tests/Progression.luau):")
-print(
-	string.format(
-		"    ไม้เขี่ย          %-14s เป้า <= 2 นาที",
-		at("ไม้เขี่ย")
-	)
-)
-print(string.format("    สิบล้อ            %-14s เป้า 6-8 ชม.", at("สิบล้อ")))
-local targets = { 10, 18, 30 }
-for level = 1, 3 do
-	local name = "อาณาจักร " .. Empire.levels[level + 1].name
-	print(
-		string.format(
-			"    อาณาจักร ระดับ %d   %-14s เป้า ~%d ชม.",
-			level,
-			at(name),
-			targets[level]
-		)
+local Upgrades = require("../src/shared/Config/Upgrades")
+
+local events = Progression.simulate(75)
+local targets: { { name: string, hours: number } } = {
+	{ name = Upgrades.tool("stick").name, hours = 2 / 60 },
+	{ name = Upgrades.vehicle("craneTruck").name, hours = 1.5 },
+	{ name = Upgrades.vehicle("tenWheeler").name, hours = 8 },
+	{ name = "อาณาจักร " .. Empire.level(1).name, hours = 12 },
+	{ name = "อาณาจักร " .. Empire.level(2).name, hours = 18 },
+	{ name = Upgrades.vehicle("trailerTruck").name, hours = 25 },
+	{ name = "อาณาจักร " .. Empire.level(3).name, hours = 32 },
+	{ name = "อาณาจักร " .. Empire.level(4).name, hours = 42 },
+	{ name = Upgrades.vehicle("jaosuaTruck").name, hours = 51 },
+	{ name = "อาณาจักร " .. Empire.level(5).name, hours = 60 },
+}
+print("  two-month path (hours of play; one hour a day = days):")
+for _, target in targets do
+	local hours = Progression.timeOf(events, target.name)
+	assert(hours, target.name .. ": not reached in 75 hours")
+	print(string.format("    %6.2f h  (target %5.2f)  %s", hours, target.hours, target.name))
+	assert(
+		hours <= target.hours * 1.25 and hours >= target.hours * 0.75,
+		string.format("%s: reached at %.1f h, target %.1f h", target.name, hours, target.hours)
 	)
 end
-local perWorker = Progression.workerIncomePerHour()
+
+-- A worker pays for itself within 2 hours of play, at the level that first allows hiring it.
+local everywhere = { community = true, nightMarket = true, temple = true }
 for n = 1, #Empire.WORKER_PRICES do
-	local payback = Empire.workerPrice(n) / perWorker
-	print(
-		string.format(
-			"    ลูกน้องคนที่ %d      คืนทุน %.2f ชม. (฿%d/ชม. ขายที่ลาน)",
-			n,
-			payback,
-			perWorker
-		)
-	)
-	assert(payback <= 2, "worker " .. n .. " takes more than 2 hours to pay back")
+	for _, level in Empire.levels do
+		if level.maxWorkers >= n then
+			local payback = Empire.workerPrice(n) / Progression.workerIncomePerHour(level.level, everywhere)
+			assert(payback <= 2, string.format("worker %d takes %.1f hours to pay back", n, payback))
+			break
+		end
+	end
 end
 
 return nil

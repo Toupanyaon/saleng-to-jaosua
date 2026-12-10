@@ -67,6 +67,10 @@ end
 for i = 2, #vehicles do
 	assert(vehicles[i].maxSpeed > vehicles[i - 1].maxSpeed, "vehicle speed must increase: " .. vehicles[i].id)
 end
+local Daily = require("../src/shared/Config/Daily")
+for _, vehicle in vehicles do
+	assert(Daily.TIER_FACTOR[vehicle.id], vehicle.id .. ": needs a Daily.TIER_FACTOR")
+end
 local bags = Upgrades.bags
 assert(bags[1].price == 0, "first bag must be free")
 for i = 2, #bags do

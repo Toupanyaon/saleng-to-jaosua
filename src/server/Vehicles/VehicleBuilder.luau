@@ -10,7 +10,7 @@
 -- Positions in the specs are studs relative to the chassis center; -Z is the front.
 -- The chassis bottom sits on the ground, so wheels are placed with their bottom at that level.
 
-export type Role = "paint" | "dark" | "metal" | "glass" | "light"
+export type Role = "paint" | "dark" | "metal" | "glass" | "light" | "gold"
 
 type PartSpec = { size: Vector3, pos: Vector3, role: Role, collide: boolean? }
 type WheelSpec = { x: number, z: number, radius: number, width: number }
@@ -29,6 +29,7 @@ local COLORS: { [Role]: Color3 } = {
 	metal = Color3.fromRGB(175, 175, 180),
 	glass = Color3.fromRGB(160, 205, 235),
 	light = Color3.fromRGB(255, 240, 190),
+	gold = Color3.fromRGB(226, 179, 60),
 	paint = Color3.new(1, 1, 1), -- replaced by the player's paint
 }
 local WHEEL_COLOR = Color3.fromRGB(25, 25, 28)
@@ -139,6 +140,126 @@ local SPECS: { [string]: Spec } = {
 		bedCenter = Vector3.new(0, 0.8, 2.3),
 		bedSize = Vector2.new(6, 12.4),
 		bedMaxHeight = 5.5,
+	},
+	-- รถเฮี๊ยบ: six-wheeler with a folding crane behind the cab.
+	craneTruck = {
+		chassis = Vector3.new(7.5, 1.6, 21),
+		parts = {
+			P(7.5, 4.2, 4.6, 0, 2.9, -8.2, "paint", true), -- cab
+			P(6.8, 1.9, 0.2, 0, 3.8, -10.55, "glass"), -- windshield
+			P(0.2, 1.7, 2.8, -3.8, 3.8, -8.3, "glass"),
+			P(0.2, 1.7, 2.8, 3.8, 3.8, -8.3, "glass"),
+			P(1.6, 6, 1.6, 0, 3.8, -4.6, "metal", true), -- crane column
+			P(1, 1, 11, 0, 7.2, 0.2, "gold"), -- crane boom, over the bed
+			P(0.2, 2, 0.2, 0, 5.8, 5.3, "dark"), -- cable
+			P(0.8, 0.8, 0.8, 0, 4.6, 5.3, "metal"), -- hook
+			P(0.4, 3, 13.4, -3.55, 2.3, 3.6, "paint", true), -- bed left
+			P(0.4, 3, 13.4, 3.55, 2.3, 3.6, "paint", true), -- bed right
+			P(7.5, 3, 0.4, 0, 2.3, 10.2, "paint", true), -- bed back
+			P(7.5, 3, 0.4, 0, 2.3, -3.2, "dark", true), -- bed front
+			P(7.7, 0.8, 0.6, 0, 0.8, -10.7, "dark", true), -- bumper
+			P(1.3, 0.8, 0.2, -2.8, 2, -10.55, "light"),
+			P(1.3, 0.8, 0.2, 2.8, 2, -10.55, "light"),
+		},
+		wheels = {
+			W(-3.75, -7.6, 1.5, 0.9),
+			W(3.75, -7.6, 1.5, 0.9),
+			W(-3.75, 4.6, 1.5, 0.9),
+			W(3.75, 4.6, 1.5, 0.9),
+			W(-3.75, 7.8, 1.5, 0.9),
+			W(3.75, 7.8, 1.5, 0.9),
+		},
+		seat = Vector3.new(-1.6, 1.7, -8),
+		bedCenter = Vector3.new(0, 0.8, 3.6),
+		bedSize = Vector2.new(6.6, 13),
+		bedMaxHeight = 4,
+	},
+	-- รถพ่วง: ten-wheeler pulling a second box (one rigid body, so it drives like the others).
+	trailerTruck = {
+		chassis = Vector3.new(8, 1.8, 30),
+		parts = {
+			P(8, 5, 5, 0, 3.4, -12.5, "paint", true), -- cab
+			P(7.2, 2.2, 0.2, 0, 4.5, -15.05, "glass"), -- windshield
+			P(0.2, 1.9, 3, -4.05, 4.5, -12.6, "glass"),
+			P(0.2, 1.9, 3, 4.05, 4.5, -12.6, "glass"),
+			P(8, 1, 4, 0, 6.4, -12, "paint"), -- roof deflector
+			P(0.4, 4.2, 10.6, -3.8, 3, -4, "paint", true), -- front box left
+			P(0.4, 4.2, 10.6, 3.8, 3, -4, "paint", true), -- front box right
+			P(8, 4.2, 0.4, 0, 3, -9.3, "dark", true),
+			P(8, 4.2, 0.4, 0, 3, 1.2, "dark", true),
+			P(0.4, 4.2, 12, -3.8, 3, 8.8, "paint", true), -- rear box left
+			P(0.4, 4.2, 12, 3.8, 3, 8.8, "paint", true), -- rear box right
+			P(8, 4.2, 0.4, 0, 3, 2.8, "dark", true),
+			P(8, 4.2, 0.4, 0, 3, 14.8, "paint", true),
+			P(8.2, 0.9, 0.6, 0, 0.8, -15.3, "dark", true), -- bumper
+			P(1.4, 0.9, 0.2, -3, 2.3, -15.15, "light"),
+			P(1.4, 0.9, 0.2, 3, 2.3, -15.15, "light"),
+			P(0.6, 4, 0.6, -3.4, 6, -9.8, "metal"), -- exhaust stacks
+			P(0.6, 4, 0.6, 3.4, 6, -9.8, "metal"),
+		},
+		wheels = {
+			W(-4, -12, 1.6, 1),
+			W(4, -12, 1.6, 1),
+			W(-4, -3.2, 1.6, 1),
+			W(4, -3.2, 1.6, 1),
+			W(-4, 0, 1.6, 1),
+			W(4, 0, 1.6, 1),
+			W(-4, 5.6, 1.6, 1),
+			W(4, 5.6, 1.6, 1),
+			W(-4, 9.4, 1.6, 1),
+			W(4, 9.4, 1.6, 1),
+			W(-4, 12.6, 1.6, 1),
+			W(4, 12.6, 1.6, 1),
+		},
+		seat = Vector3.new(-1.8, 2, -12.3),
+		bedCenter = Vector3.new(0, 0.9, 2.8),
+		bedSize = Vector2.new(7, 23.4),
+		bedMaxHeight = 6.5,
+	},
+	-- รถเจ้าสัว: the last truck of version 1, gold from bumper to bed.
+	jaosuaTruck = {
+		chassis = Vector3.new(8.5, 1.8, 32),
+		parts = {
+			P(8.5, 5.6, 6, 0, 3.7, -13, "paint", true), -- cab
+			P(8.7, 0.5, 6.2, 0, 6.7, -13, "gold"), -- roof trim
+			P(3.4, 1.2, 3, 0, 7.5, -13, "paint"), -- roof crown
+			P(1.6, 1, 1.6, 0, 8.6, -13, "gold"),
+			P(7.6, 2.4, 0.2, 0, 4.8, -16.05, "glass"), -- windshield
+			P(0.2, 2, 3.4, -4.3, 4.8, -13, "glass"),
+			P(0.2, 2, 3.4, 4.3, 4.8, -13, "glass"),
+			P(5, 1.8, 0.3, 0, 2.4, -16.1, "gold"), -- grille
+			P(0.4, 4.6, 24.6, -4.05, 3.2, 3, "paint", true), -- bed left
+			P(0.4, 4.6, 24.6, 4.05, 3.2, 3, "paint", true), -- bed right
+			P(0.6, 0.5, 24.8, -4.05, 5.7, 3, "gold"),
+			P(0.6, 0.5, 24.8, 4.05, 5.7, 3, "gold"),
+			P(0.5, 0.5, 24.8, -4.1, 2, 3, "gold"),
+			P(0.5, 0.5, 24.8, 4.1, 2, 3, "gold"),
+			P(8.5, 4.6, 0.4, 0, 3.2, 15.4, "paint", true),
+			P(8.5, 4.6, 0.4, 0, 3.2, -9.4, "dark", true),
+			P(8.7, 1, 0.7, 0, 0.9, -16.3, "gold", true), -- bumper
+			P(1.6, 1, 0.2, -3.2, 2.4, -16.15, "light"),
+			P(1.6, 1, 0.2, 3.2, 2.4, -16.15, "light"),
+			P(0.7, 5, 0.7, -3.6, 6.5, -9.8, "gold"), -- exhaust stacks
+			P(0.7, 5, 0.7, 3.6, 6.5, -9.8, "gold"),
+		},
+		wheels = {
+			W(-4.2, -12.6, 1.7, 1),
+			W(4.2, -12.6, 1.7, 1),
+			W(-4.2, -5, 1.7, 1),
+			W(4.2, -5, 1.7, 1),
+			W(-4.2, -1.4, 1.7, 1),
+			W(4.2, -1.4, 1.7, 1),
+			W(-4.2, 5, 1.7, 1),
+			W(4.2, 5, 1.7, 1),
+			W(-4.2, 8.6, 1.7, 1),
+			W(4.2, 8.6, 1.7, 1),
+			W(-4.2, 12.2, 1.7, 1),
+			W(4.2, 12.2, 1.7, 1),
+		},
+		seat = Vector3.new(-1.9, 2.2, -12.8),
+		bedCenter = Vector3.new(0, 0.9, 3),
+		bedSize = Vector2.new(7.4, 24),
+		bedMaxHeight = 7,
 	},
 	-- สิบล้อ: big ten-wheel truck.
 	tenWheeler = {
@@ -351,6 +472,56 @@ function VehicleBuilder.setPile(model: Model, fraction: number, glow: boolean)
 		newLight.Parent = pile
 	elseif not glow and light then
 		light:Destroy()
+	end
+end
+
+-- Brown "โรงงาน" crates on top of the pile while the vehicle carries factory goods, so everyone
+-- can see a load worth stealing. One crate per 10 goods, 1 to MAX_CRATES.
+local MAX_CRATES = 4
+local CRATE_COLOR = Color3.fromRGB(150, 100, 55)
+
+function VehicleBuilder.setCrates(model: Model, factoryGoods: number)
+	local chassis = model.PrimaryPart
+	local pile = model:FindFirstChild("CargoPile")
+	local weld = pile and pile:FindFirstChild("PileWeld")
+	if not chassis or not pile or not pile:IsA("BasePart") or not weld or not weld:IsA("Weld") then
+		return
+	end
+	local count = if factoryGoods > 0 then math.clamp(math.ceil(factoryGoods / 10), 1, MAX_CRATES) else 0
+	local size = math.clamp(math.min(pile.Size.X, pile.Size.Z / 2) * 0.45, 1, 2.6)
+	local key = string.format("%d:%.2f", count, pile.Size.Y)
+	if model:GetAttribute("CrateKey") == key then
+		return
+	end
+	model:SetAttribute("CrateKey", key)
+	for _, child in model:GetChildren() do
+		if child.Name == "FactoryCrate" then
+			child:Destroy()
+		end
+	end
+	local top = weld.C0 * CFrame.new(0, pile.Size.Y / 2 + size / 2, 0)
+	for i = 1, count do
+		local x = if count == 1 then 0 else (if i % 2 == 1 then -0.55 else 0.55) * size
+		local z = if count <= 2 then 0 else (if i <= 2 then -0.55 else 0.55) * size
+		local crate = decoration(model, chassis, Vector3.one * size, top * CFrame.new(x, 0, z))
+		crate.Name = "FactoryCrate"
+		crate.Color = CRATE_COLOR
+		crate.Material = Enum.Material.WoodPlanks
+		for _, face in { Enum.NormalId.Left, Enum.NormalId.Right, Enum.NormalId.Back } do
+			local gui = Instance.new("SurfaceGui")
+			gui.Face = face
+			gui.CanvasSize = Vector2.new(100, 100)
+			gui.Parent = crate
+			local label = Instance.new("TextLabel")
+			label.Size = UDim2.fromScale(0.9, 0.4)
+			label.Position = UDim2.fromScale(0.05, 0.3)
+			label.BackgroundTransparency = 1
+			label.Font = Enum.Font.BuilderSansBold
+			label.TextScaled = true
+			label.TextColor3 = Color3.fromRGB(66, 8, 12)
+			label.Text = "โรงงาน"
+			label.Parent = gui
+		end
 	end
 end
 
