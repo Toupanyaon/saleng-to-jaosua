@@ -1,0 +1,51 @@
+--!strict
+-- Studio-only shortcuts for testing late-game content. While playing, switch to the server view
+-- and run in the command bar, e.g.:
+--   game.Players:GetPlayers()[1]:SetAttribute("DebugCash", 100000000)
+--   game.Players:GetPlayers()[1]:SetAttribute("DebugVehicle", "jaosuaTruck")
+-- Live servers never listen to these.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Upgrades = require(ReplicatedStorage:WaitForChild("Shared").Config.Upgrades)
+
+local DataService = require(script.Parent.DataService)
+local PlayerStateService = require(script.Parent.PlayerStateService)
+local VehicleService = require(script.Parent.VehicleService)
+
+local StudioDebugService = {}
+
+local function watch(player: Player)
+	player:GetAttributeChangedSignal("DebugCash"):Connect(function()
+		local data = DataService:Get(player)
+		local cash = player:GetAttribute("DebugCash")
+		if data and type(cash) == "number" and cash >= 0 then
+			data.Cash = math.floor(cash)
+			PlayerStateService:Refresh(player)
+		end
+	end)
+	player:GetAttributeChangedSignal("DebugVehicle"):Connect(function()
+		local data = DataService:Get(player)
+		local id = player:GetAttribute("DebugVehicle")
+		-- Upgrades.vehicle falls back to the first tier, so compare ids to reject typos.
+		if data and type(id) == "string" and Upgrades.vehicle(id).id == id then
+			data.Vehicle = id
+			VehicleService:Rebuild(player)
+			PlayerStateService:Refresh(player)
+		end
+	end)
+end
+
+function StudioDebugService:Start()
+	if not RunService:IsStudio() then
+		return
+	end
+	Players.PlayerAdded:Connect(watch)
+	for _, player in Players:GetPlayers() do
+		watch(player)
+	end
+end
+
+return StudioDebugService
