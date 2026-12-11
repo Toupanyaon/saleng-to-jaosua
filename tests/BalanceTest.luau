@@ -111,4 +111,11 @@ for n = 1, #Empire.WORKER_PRICES do
 	end
 end
 
+-- Every zone's own pile must beat what players could already dig before paying to get in.
+local function digValue(pileType: string): number
+	return Progression.evPerDig(LootTables.piles[pileType].entries, 1, everywhere)
+end
+assert(digValue("nightMarket") > digValue("electronics"), "the night market pile must beat the free ones")
+assert(digValue("templeDistrict") > digValue("nightMarket"), "the temple pile must beat the night market")
+
 return nil

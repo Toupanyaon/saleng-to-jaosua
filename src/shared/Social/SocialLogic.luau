@@ -44,4 +44,9 @@ function SocialLogic.collect(
 	return pay, collected + pay
 end
 
+-- What an inviter gets for one newcomer, given their vehicle's reward multiplier.
+function SocialLogic.inviterCash(base: number, tierFactor: number, maxFactor: number): number
+	return base * math.min(tierFactor, maxFactor)
+end
+
 return SocialLogic

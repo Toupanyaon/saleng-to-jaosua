@@ -78,7 +78,7 @@ local function payInviter(player: Player, data: DataService.PlayerData)
 	grant(
 		player,
 		data,
-		Social.REFERRAL_CASH * tier * pay,
+		SocialLogic.inviterCash(Social.REFERRAL_CASH, tier, Social.REFERRAL_TIER_MAX) * pay,
 		pay,
 		"เพื่อนที่คุณชวนมาเล่นครบ 10 นาที!"
 	)

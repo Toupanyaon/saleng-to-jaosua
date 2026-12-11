@@ -29,4 +29,12 @@ expect(5, 100, CAP - 1, 1, CAP)
 expect(5, 100, CAP, 0, CAP)
 expect(5, 99, CAP, 5, 5) -- yesterday's count doesn't matter
 
+-- Inviting pays more for bigger vehicles, up to the six-wheeler's 20,000.
+local Daily = require("../src/shared/Config/Daily")
+local function inviter(vehicleId: string): number
+	return SocialLogic.inviterCash(Social.REFERRAL_CASH, Daily.TIER_FACTOR[vehicleId], Social.REFERRAL_TIER_MAX)
+end
+assert(inviter("saleng") == 500 and inviter("pickup") == 5000)
+assert(inviter("sixWheeler") == 20000 and inviter("jaosuaTruck") == 20000, "capped")
+
 return nil

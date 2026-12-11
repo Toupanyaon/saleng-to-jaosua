@@ -24,7 +24,8 @@ return {
 
 	-- Inviting a new player: both get the reward once the newcomer has played long enough.
 	REFERRAL_SECONDS = 600,
-	REFERRAL_CASH = 500, -- the inviter's is multiplied by Daily.TIER_FACTOR of their vehicle
+	REFERRAL_CASH = 500, -- the inviter's is multiplied by Daily.TIER_FACTOR of their vehicle...
+	REFERRAL_TIER_MAX = 40, -- ...but by this at most, so fake accounts are not worth making
 	REFERRAL_POTION_SECONDS = 900, -- luck potion
 	REFERRAL_DAILY_CAP = 10, -- rewards an inviter can collect per game day; the rest wait
 }
