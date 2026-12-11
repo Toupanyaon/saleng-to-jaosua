@@ -28,6 +28,9 @@ local STUDIO_NEWBIE_SECONDS = 20
 local lastSteal: { [Player]: number } = {}
 local protectedUntil: { [Player]: number } = {}
 local prompts: { [Player]: ProximityPrompt } = {}
+-- Whose vehicle each thief is holding the prompt on, and since when. The prompt's own hold time
+-- is only enforced on the thief's machine, where a cheat can skip it.
+local holds: { [Player]: { owner: Player, startedAt: number } } = {}
 
 local StealService = {}
 
@@ -50,7 +53,17 @@ local function inSafeZone(position: Vector3): boolean
 	return false
 end
 
+local function onHoldBegan(thief: Player, owner: Player)
+	holds[thief] = nil
+	local root = rootPart(thief)
+	if root and VehicleService:DistanceTo(owner, root.Position) <= StealRules.RANGE + 2 then
+		holds[thief] = { owner = owner, startedAt = os.clock() }
+	end
+end
+
 local function onSteal(thief: Player, victim: Player)
+	local hold = holds[thief]
+	holds[thief] = nil -- each steal needs its own hold
 	local thiefData = DataService:Get(thief)
 	local victimData = DataService:Get(victim)
 	local thiefRoot = rootPart(thief)
@@ -76,6 +89,7 @@ local function onSteal(thief: Player, victim: Player)
 		victimDriving = VehicleService:IsDriving(victim),
 		vehicleGuarded = VehicleService:HasPassenger(victim),
 		sameCrew = CrewService:SameCrew(thief, victim),
+		heldSeconds = if hold and hold.owner == victim then now - hold.startedAt else 0,
 	})
 	if not ok then
 		Net.Notify:FireClient(thief, reason)
@@ -123,6 +137,9 @@ local function attachPrompt(owner: Player, vehicle: Model)
 	Prompts.setShown(prompt, false)
 	prompt:SetAttribute("Audience", "Others")
 	prompt.Parent = pile
+	prompt.PromptButtonHoldBegan:Connect(function(thief)
+		onHoldBegan(thief, owner)
+	end)
 	prompt.Triggered:Connect(function(thief)
 		onSteal(thief, owner)
 	end)
@@ -160,6 +177,7 @@ function StealService:Start()
 		lastSteal[player] = nil
 		protectedUntil[player] = nil
 		prompts[player] = nil
+		holds[player] = nil
 	end)
 
 	task.spawn(function()

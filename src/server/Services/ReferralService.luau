@@ -1,7 +1,7 @@
 --!strict
 -- Rewards for inviting new players. The invite link carries the inviter's user id (made by the
 -- client's UI/Invite); a brand-new player who arrives through it remembers who sent it. Once they
--- have played REFERRAL_SECONDS both get a reward.
+-- have played REFERRAL_SECONDS and dug REFERRAL_DIGS times, both get a reward.
 -- The inviter may be offline or in another server, so theirs is sent as a ProfileStore message:
 -- it waits on their profile and lands in PendingReferralRewards, which pays out up to a daily cap.
 
@@ -46,7 +46,12 @@ end
 -- The newcomer has played long enough: pay them, and tell the inviter's profile.
 local function rewardNewcomer(player: Player, data: DataService.PlayerData)
 	local inviterId = data.ReferredBy
-	if not inviterId or data.ReferralRewarded or data.PlaySeconds < Social.REFERRAL_SECONDS then
+	if not inviterId or data.ReferralRewarded then
+		return
+	end
+	if
+		not SocialLogic.earnedReferral(data.PlaySeconds, data.TotalDigs, Social.REFERRAL_SECONDS, Social.REFERRAL_DIGS)
+	then
 		return
 	end
 	data.ReferralRewarded = true
@@ -80,7 +85,7 @@ local function payInviter(player: Player, data: DataService.PlayerData)
 		data,
 		SocialLogic.inviterCash(Social.REFERRAL_CASH, tier, Social.REFERRAL_TIER_MAX) * pay,
 		pay,
-		"เพื่อนที่คุณชวนมาเล่นครบ 10 นาที!"
+		"เพื่อนที่คุณชวนมาเล่นครบแล้ว!"
 	)
 end
 

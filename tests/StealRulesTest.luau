@@ -17,6 +17,7 @@ local function facts(overrides: { [string]: any }): StealRules.Facts
 		victimDriving = false,
 		vehicleGuarded = false,
 		sameCrew = false,
+		heldSeconds = StealRules.HOLD_DURATION,
 	}
 	for key, value in overrides do
 		base[key] = value
@@ -51,6 +52,14 @@ expectBlocked(facts({ thiefFreeSpace = 0 }), "thief bag full")
 expectBlocked(facts({ victimDriving = true }), "owner sitting in the vehicle")
 expectBlocked(facts({ vehicleGuarded = true }), "a passenger guards the vehicle")
 expectBlocked(facts({ sameCrew = true }), "stealing from your own crew")
+
+-- The hold is timed on the server: a cheater can trigger the prompt without holding it.
+expectBlocked(facts({ heldSeconds = 0 }), "instant steal")
+expectBlocked(facts({ heldSeconds = -1 }), "never held")
+expectBlocked(facts({ heldSeconds = StealRules.HOLD_DURATION - StealRules.HOLD_TOLERANCE - 0.1 }), "let go early")
+expectAllowed(facts({ heldSeconds = StealRules.HOLD_DURATION - StealRules.HOLD_TOLERANCE }), "held, with lag")
+expectAllowed(facts({ heldSeconds = StealRules.HOLD_MAX }), "held, slow connection")
+expectBlocked(facts({ heldSeconds = StealRules.HOLD_MAX + 0.1 }), "a hold started long ago")
 
 local _, cooldownReason = StealRules.check(facts({ thiefLastSteal = 995 }))
 assert(

@@ -30,6 +30,16 @@ function SocialLogic.isNewcomer(totalDigs: number, playSeconds: number): boolean
 	return totalDigs == 0 and playSeconds == 0
 end
 
+-- Whether a newcomer has played enough for both to be rewarded.
+function SocialLogic.earnedReferral(
+	playSeconds: number,
+	totalDigs: number,
+	needSeconds: number,
+	needDigs: number
+): boolean
+	return playSeconds >= needSeconds and totalDigs >= needDigs
+end
+
 -- How many waiting rewards an inviter may collect now.
 -- Returns (rewards to pay, rewards collected today including these).
 function SocialLogic.collect(

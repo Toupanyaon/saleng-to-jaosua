@@ -3,8 +3,8 @@
 -- writes player data only through DataService:Get(player).
 
 local Players = game:GetService("Players")
-
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local ProfileStore = require(script.Parent.Parent.Packages.ProfileStore)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -102,7 +102,9 @@ local TEMPLATE: PlayerData = {
 
 local PLAYTIME_TICK = 5
 
-local store = ProfileStore.New("PlayerData_v1", TEMPLATE)
+-- Studio playtests save somewhere else, so test money never reaches a real save.
+local STORE_NAME = if RunService:IsStudio() then "PlayerData_studio" else "PlayerData_v1"
+local store = ProfileStore.New(STORE_NAME, TEMPLATE)
 local profiles: { [Player]: any } = {}
 local loadedCallbacks: { (Player, PlayerData) -> () } = {}
 

@@ -29,6 +29,15 @@ expect(5, 100, CAP - 1, 1, CAP)
 expect(5, 100, CAP, 0, CAP)
 expect(5, 99, CAP, 5, 5) -- yesterday's count doesn't matter
 
+-- A newcomer has to really play: waiting out the clock is not enough.
+local function earned(seconds: number, digs: number): boolean
+	return SocialLogic.earnedReferral(seconds, digs, Social.REFERRAL_SECONDS, Social.REFERRAL_DIGS)
+end
+assert(earned(Social.REFERRAL_SECONDS, Social.REFERRAL_DIGS))
+assert(not earned(Social.REFERRAL_SECONDS * 10, 0), "only left the game open")
+assert(not earned(Social.REFERRAL_SECONDS * 10, Social.REFERRAL_DIGS - 1), "not enough digs")
+assert(not earned(Social.REFERRAL_SECONDS - 1, 999), "not enough time")
+
 -- Inviting pays more for bigger vehicles, up to the six-wheeler's 20,000.
 local Daily = require("../src/shared/Config/Daily")
 local function inviter(vehicleId: string): number

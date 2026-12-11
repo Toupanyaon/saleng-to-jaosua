@@ -22,8 +22,9 @@ return {
 	FRIEND_BONUS = 0.1,
 	FRIEND_BONUS_MAX = 0.3,
 
-	-- Inviting a new player: both get the reward once the newcomer has played long enough.
+	-- Inviting a new player: both get the reward once the newcomer has really played.
 	REFERRAL_SECONDS = 600,
+	REFERRAL_DIGS = 30, -- and dug this often, so leaving fake accounts open earns nothing
 	REFERRAL_CASH = 500, -- the inviter's is multiplied by Daily.TIER_FACTOR of their vehicle...
 	REFERRAL_TIER_MAX = 40, -- ...but by this at most, so fake accounts are not worth making
 	REFERRAL_POTION_SECONDS = 900, -- luck potion

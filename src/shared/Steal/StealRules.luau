@@ -18,11 +18,14 @@ export type Facts = {
 	victimDriving: boolean, -- the owner is sitting in the vehicle
 	vehicleGuarded: boolean, -- someone is riding in a passenger seat
 	sameCrew: boolean, -- thief and victim are in the same crew
+	heldSeconds: number, -- since the thief started holding the prompt, timed by the server
 }
 
 local StealRules = {
 	RANGE = 10, -- studs
 	HOLD_DURATION = 1.5, -- seconds the prompt must be held
+	HOLD_TOLERANCE = 0.3, -- lag can make a full hold look a little shorter to the server
+	HOLD_MAX = 5, -- a hold that began longer ago than this doesn't count
 	THIEF_COOLDOWN = 20, -- seconds between a thief's steals
 	VICTIM_PROTECTION = 30, -- seconds a robbed player is immune
 	NEWBIE_SECONDS = 600, -- total play time before a player can steal or be robbed
@@ -38,6 +41,9 @@ function StealRules.check(f: Facts): (boolean, string?)
 	end
 	if f.distance > StealRules.RANGE + 2 then -- +2 tolerates movement during the hold
 		return false, "อยู่ไกลเกินไป"
+	end
+	if f.heldSeconds < StealRules.HOLD_DURATION - StealRules.HOLD_TOLERANCE or f.heldSeconds > StealRules.HOLD_MAX then
+		return false, "ต้องกดค้างให้ครบก่อน"
 	end
 	if f.thiefPlaySeconds < StealRules.NEWBIE_SECONDS then
 		return false,
