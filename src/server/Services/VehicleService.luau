@@ -136,14 +136,18 @@ function VehicleService:OnSpawned(callback: (Player, Model) -> ())
 end
 
 -- The player's vehicle paint: an owned cosmetic paint if one is selected, else a free color.
-local function paintColor(data: DataService.PlayerData): (Color3, Enum.Material?)
+local function paintOf(data: DataService.PlayerData): VehicleBuilder.Paint
 	local special = data.SpecialPaint and Cosmetics.byId[data.SpecialPaint]
 	if special and special.kind == "paint" and special.color and data.Cosmetics[special.id] then
-		local material = special.material and (Enum.Material :: any)[special.material]
-		return Color3.fromRGB(special.color[1], special.color[2], special.color[3]), material
+		return {
+			color = Color3.fromRGB(special.color[1], special.color[2], special.color[3]),
+			material = special.material and (Enum.Material :: any)[special.material],
+			reflectance = special.reflectance,
+			pattern = special.pattern,
+		}
 	end
 	local rgb = Upgrades.PAINT_COLORS[Upgrades.paintIndex(data.PaintIndex)]
-	return Color3.fromRGB(rgb[1], rgb[2], rgb[3]), nil
+	return { color = Color3.fromRGB(rgb[1], rgb[2], rgb[3]) }
 end
 
 local function updatePile(player: Player, data: DataService.PlayerData)
@@ -462,11 +466,11 @@ local function spawnVehicle(player: Player, at: CFrame?): Model?
 	local vehicleId = Upgrades.vehicle(data.Vehicle).id
 	local tier = Upgrades.vehicle(vehicleId)
 	-- Chassis center sits half its height above the ground.
-	local paint, material = paintColor(data)
+	local paint = paintOf(data)
 	local probe = VehicleBuilder.build(vehicleId, paint, CFrame.new())
 	local halfHeight = (probe.PrimaryPart :: BasePart).Size.Y / 2
 	probe:Destroy()
-	local model = VehicleBuilder.build(vehicleId, paint, base * CFrame.new(0, halfHeight + 0.1, 0), material)
+	local model = VehicleBuilder.build(vehicleId, paint, base * CFrame.new(0, halfHeight + 0.1, 0))
 	model.Name = player.Name .. "_Vehicle"
 	model:SetAttribute("OwnerUserId", player.UserId)
 	model:SetAttribute("VehicleId", vehicleId)
@@ -513,6 +517,15 @@ function VehicleService:SummonAt(player: Player, at: CFrame): boolean
 	return spawnVehicle(player, at) ~= nil
 end
 
+-- The paint in the player's data changed: show it.
+function VehicleService:Repaint(player: Player)
+	local model = VehicleService:Get(player)
+	local data = DataService:Get(player)
+	if model and data then
+		VehicleBuilder.repaint(model, paintOf(data))
+	end
+end
+
 local function onSummon(player: Player)
 	local now = os.clock()
 	if now - (lastSummon[player] or -math.huge) < SUMMON_COOLDOWN then
@@ -549,10 +562,7 @@ local function onSetPaint(player: Player, index: unknown)
 	end
 	data.PaintIndex = Upgrades.paintIndex(index)
 	data.SpecialPaint = nil -- picking a free color takes off any special paint
-	local model = VehicleService:Get(player)
-	if model then
-		VehicleBuilder.repaint(model, paintColor(data))
-	end
+	VehicleService:Repaint(player)
 	PlayerStateService:Refresh(player)
 end
 
@@ -579,10 +589,7 @@ local function onSetSpecialPaint(player: Player, paintId: unknown)
 		end
 		data.SpecialPaint = paintId
 	end
-	local model = VehicleService:Get(player)
-	if model then
-		VehicleBuilder.repaint(model, paintColor(data))
-	end
+	VehicleService:Repaint(player)
 	PlayerStateService:Refresh(player)
 end
 

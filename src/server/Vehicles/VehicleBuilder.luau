@@ -13,6 +13,9 @@
 
 export type Role = "paint" | "dark" | "metal" | "glass" | "light" | "gold"
 
+-- How the paint parts look. pattern "thai" adds gold ornaments.
+export type Paint = { color: Color3, material: Enum.Material?, reflectance: number?, pattern: string? }
+
 type PartSpec = { size: Vector3, pos: Vector3, role: Role, collide: boolean? }
 type WheelSpec = { x: number, z: number, radius: number, width: number }
 type PassengerSpec = { pos: Vector3, back: boolean? } -- back: sits facing backwards
@@ -341,7 +344,7 @@ local function decoration(model: Model, chassis: BasePart, size: Vector3, offset
 end
 
 -- Builds the model at `pivot` (chassis center). Unknown ids fall back to the first tier.
-function VehicleBuilder.build(vehicleId: string, paint: Color3, pivot: CFrame, paintMaterial: Enum.Material?): Model
+function VehicleBuilder.build(vehicleId: string, paint: Paint, pivot: CFrame): Model
 	local spec = SPECS[vehicleId] or SPECS.saleng
 
 	local model = Instance.new("Model")
@@ -364,9 +367,7 @@ function VehicleBuilder.build(vehicleId: string, paint: Color3, pivot: CFrame, p
 		local part = decoration(model, chassis, spec_.size, CFrame.new(spec_.pos))
 		part.CanCollide = spec_.collide == true
 		if spec_.role == "paint" then
-			part.Name = "Paint"
-			part.Color = paint
-			part.Material = paintMaterial or Enum.Material.SmoothPlastic
+			part.Name = "Paint" -- colored by repaint
 		elseif spec_.role == "glass" then
 			part.Color = COLORS.glass
 			part.Transparency = 0.45
@@ -471,6 +472,7 @@ function VehicleBuilder.build(vehicleId: string, paint: Color3, pivot: CFrame, p
 	align.CFrame = CFrame.fromOrientation(0, yaw, 0)
 	align.Parent = chassis
 
+	VehicleBuilder.repaint(model, paint)
 	return model
 end
 
@@ -556,12 +558,77 @@ function VehicleBuilder.setCrates(model: Model, factoryGoods: number)
 	end
 end
 
--- The vehicle's paint parts take a new color.
-function VehicleBuilder.repaint(model: Model, paint: Color3, paintMaterial: Enum.Material?)
+local PATTERN_NAME = "PaintPattern"
+local PATTERN_PIXELS = 24 -- per stud
+
+-- A gold frame and a row of ลายประจำยาม-style diamonds on one face.
+local function thaiPattern(part: BasePart, face: Enum.NormalId, width: number, height: number)
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = PATTERN_NAME
+	gui.Face = face
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = PATTERN_PIXELS
+	gui.MaxDistance = 150
+	gui.Parent = part
+
+	local function outline(parent: Instance, thickness: number): Frame
+		local frame = Instance.new("Frame")
+		frame.BackgroundTransparency = 1
+		frame.AnchorPoint = Vector2.new(0.5, 0.5)
+		frame.Position = UDim2.fromScale(0.5, 0.5)
+		frame.Parent = parent
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = COLORS.gold
+		stroke.Thickness = thickness
+		stroke.Parent = frame
+		return frame
+	end
+	outline(gui, 3).Size = UDim2.new(1, -14, 1, -14)
+
+	local side = math.min(height * 0.4, 1.2) * PATTERN_PIXELS
+	local count = math.clamp(math.floor(width / (height * 0.9)), 1, 10)
+	for i = 1, count do
+		local diamond = outline(gui, 3)
+		diamond.Size = UDim2.fromOffset(side, side)
+		diamond.Position = UDim2.fromScale((i - 0.5) / count, 0.5)
+		diamond.Rotation = 45
+		local heart = outline(diamond, 1)
+		heart.Size = UDim2.fromScale(0.45, 0.45)
+		heart.BackgroundTransparency = 0
+		heart.BackgroundColor3 = COLORS.gold
+		for _, x in { -0.2, 1.2 } do
+			-- a small petal either side, along the diagonal
+			local petal = outline(diamond, 1)
+			petal.Size = UDim2.fromScale(0.22, 0.22)
+			petal.Position = UDim2.fromScale(x, if x < 0 then 1.2 else -0.2)
+			petal.BackgroundTransparency = 0
+			petal.BackgroundColor3 = COLORS.gold
+		end
+	end
+end
+
+-- The vehicle's paint parts take a new look.
+function VehicleBuilder.repaint(model: Model, paint: Paint)
 	for _, part in model:GetChildren() do
 		if part:IsA("BasePart") and part.Name == "Paint" then
-			part.Color = paint
-			part.Material = paintMaterial or Enum.Material.SmoothPlastic
+			part.Color = paint.color
+			part.Material = paint.material or Enum.Material.SmoothPlastic
+			part.Reflectance = paint.reflectance or 0
+			for _, child in part:GetChildren() do
+				if child.Name == PATTERN_NAME then
+					child:Destroy()
+				end
+			end
+			if paint.pattern == "thai" and part.Size.Y >= 1 then
+				if part.Size.Z >= 1.5 then
+					thaiPattern(part, Enum.NormalId.Left, part.Size.Z, part.Size.Y)
+					thaiPattern(part, Enum.NormalId.Right, part.Size.Z, part.Size.Y)
+				end
+				if part.Size.X >= 1.5 then
+					thaiPattern(part, Enum.NormalId.Front, part.Size.X, part.Size.Y)
+					thaiPattern(part, Enum.NormalId.Back, part.Size.X, part.Size.Y)
+				end
+			end
 		end
 	end
 end

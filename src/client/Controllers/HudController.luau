@@ -6,11 +6,13 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Items = require(Shared:WaitForChild("Config"):WaitForChild("Items"))
 local NumberFormat = require(Shared:WaitForChild("Economy"):WaitForChild("NumberFormat"))
 local Upgrades = require(Shared:WaitForChild("Config"):WaitForChild("Upgrades"))
+local BottomBar = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("BottomBar"))
 local Theme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Theme"))
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -182,14 +184,28 @@ local function refresh()
 	specialHolder.Parent.Visible = order > 0
 end
 
+local function clock(seconds: number): string
+	return string.format("%d:%02d", seconds // 60, seconds % 60)
+end
+
 local function refreshBoosts()
 	local parts = {}
+	-- Total luck (tool, potion, pass, server boost together), then what is running out.
+	local total = attr("LuckTotal", 1)
 	local luck, cash = attr("LuckPotion", 0), attr("CashPotion", 0)
+	if total > 1 then
+		table.insert(parts, "🍀 โชค x" .. string.gsub(string.format("%.2f", total), "%.?0+$", ""))
+	end
 	if luck > 0 then
-		table.insert(parts, string.format("🍀 โชค x2 %d:%02d", luck // 60, luck % 60))
+		table.insert(parts, "🧪 " .. clock(luck))
 	end
 	if cash > 0 then
-		table.insert(parts, string.format("💸 เงิน x2 %d:%02d", cash // 60, cash % 60))
+		table.insert(parts, "💸 x2 " .. clock(cash))
+	end
+	local boostEnds = Workspace:GetAttribute("ServerBoostEndsAt")
+	local boost = if type(boostEnds) == "number" then boostEnds - Workspace:GetServerTimeNow() else 0
+	if boost > 0 then
+		table.insert(parts, "🎉 " .. clock(math.floor(boost)))
 	end
 	boostLabel.Text = table.concat(parts, "   ")
 	boostLabel.Parent.Visible = #parts > 0
@@ -229,14 +245,6 @@ local function buildRow(kind: string, order: number)
 		BuyUpgrade:FireServer(kind)
 	end)
 	rows[kind] = { text = text, button = button }
-end
-
-local function bottomButton(text: string, x: number, width: number, parent: Instance): TextButton
-	local button = Theme.button(text, "gold", parent)
-	button.Size = UDim2.fromOffset(width, 46)
-	button.Position = UDim2.new(0, x, 1, -58)
-	Theme.goldBorder(button, 2).Color = Theme.redDeep
-	return button
 end
 
 function HudController:Init()
@@ -342,7 +350,7 @@ function HudController:Init()
 
 	-- Today's hot prices, then the crew buttons (CrewController), then boost timers, under the stats.
 	local boostPanel = Instance.new("Frame")
-	boostPanel.Size = UDim2.fromOffset(230, 32)
+	boostPanel.Size = UDim2.fromOffset(300, 32)
 	boostPanel.Position = UDim2.fromOffset(12, 216)
 	boostPanel.Visible = false
 	boostPanel.Parent = gui
@@ -361,13 +369,13 @@ function HudController:Init()
 		tickerPanel
 	)
 
-	local garageButton = bottomButton("⬆️ อัปเกรด", 12, 140, gui)
+	local garageButton = BottomBar.add("⬆️", "อัปเกรด", 1)
 	buttons.garage = garageButton
 	buttons.tool = rows.Tool.button
 	garageButton.Activated:Connect(function()
 		garage.Visible = not garage.Visible
 	end)
-	local summonButton = bottomButton("🛻 เรียกรถ", 478, 140, gui)
+	local summonButton = BottomBar.add("🛻", "เรียกรถ", 4)
 	buttons.summon = summonButton
 	summonButton.Activated:Connect(function()
 		SummonVehicle:FireServer()
@@ -377,7 +385,7 @@ end
 function HudController:Start()
 	refresh()
 	player.AttributeChanged:Connect(function(name)
-		if name == "LuckPotion" or name == "CashPotion" then
+		if name == "LuckPotion" or name == "CashPotion" or name == "LuckTotal" then
 			refreshBoosts()
 		else
 			refresh()
@@ -389,6 +397,12 @@ function HudController:Start()
 		while true do
 			task.wait(4)
 			tick()
+		end
+	end)
+	task.spawn(function()
+		while true do -- the server boost has no per-second attribute
+			task.wait(1)
+			refreshBoosts()
 		end
 	end)
 	Notify.OnClientEvent:Connect(function(text: unknown, kind: unknown)

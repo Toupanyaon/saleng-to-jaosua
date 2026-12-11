@@ -17,6 +17,7 @@ local NumberFormat = require(Shared:WaitForChild("Economy"):WaitForChild("Number
 local OpenFreeSafe = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("OpenFreeSafe") :: RemoteEvent
 
 local UI = script.Parent.Parent:WaitForChild("UI")
+local BottomBar = require(UI:WaitForChild("BottomBar"))
 local ItemTile = require(UI:WaitForChild("ItemTile"))
 local Theme = require(UI:WaitForChild("Theme"))
 local Prices = require(UI:WaitForChild("Prices"))
@@ -174,18 +175,7 @@ function InventoryController:Init()
 	gui.ResetOnSpawn = false
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	local toggle = Instance.new("TextButton")
-	toggle.Size = UDim2.fromOffset(140, 46)
-	toggle.Position = UDim2.new(0, 164, 1, -58)
-	toggle.Font = FONT
-	toggle.TextScaled = true
-	toggle.Text = "🎒 กระสอบ"
-	toggle.Parent = gui
-	local toggleCorner = Instance.new("UICorner")
-	toggleCorner.CornerRadius = UDim.new(0, 10)
-	toggleCorner.Parent = toggle
-	Theme.paintButton(toggle, "gold")
-	Theme.goldBorder(toggle, 2).Color = Theme.redDeep
+	local toggle = BottomBar.add("🎒", "กระสอบ", 2)
 
 	window = Window.create(gui, "🎒 กระสอบ")
 	grid = Window.grid(window.body, UDim2.fromScale(0.62, 1), UDim2.new())

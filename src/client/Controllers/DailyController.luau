@@ -20,6 +20,7 @@ local ClaimQuest = Remotes:WaitForChild("ClaimQuest") :: RemoteEvent
 local DeliverQuest = Remotes:WaitForChild("DeliverQuest") :: RemoteEvent
 
 local UI = script.Parent.Parent:WaitForChild("UI")
+local BottomBar = require(UI:WaitForChild("BottomBar"))
 local Theme = require(UI:WaitForChild("Theme"))
 local Window = require(UI:WaitForChild("Window"))
 
@@ -225,10 +226,7 @@ function DailyController:Init()
 	gui.ResetOnSpawn = false
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	local toggle = Theme.button("📜 เควส", "gold", gui)
-	toggle.Size = UDim2.fromOffset(130, 46)
-	toggle.Position = UDim2.new(0, 630, 1, -58)
-	Theme.goldBorder(toggle, 2).Color = Theme.redDeep
+	local toggle = BottomBar.add("📜", "เควส", 5)
 	dot = Instance.new("Frame")
 	dot.Size = UDim2.fromOffset(16, 16)
 	dot.Position = UDim2.new(1, -10, 0, -6)

@@ -14,6 +14,7 @@ local LootTables = require(Config:WaitForChild("LootTables"))
 local NumberFormat = require(Shared:WaitForChild("Economy"):WaitForChild("NumberFormat"))
 
 local UI = script.Parent.Parent:WaitForChild("UI")
+local BottomBar = require(UI:WaitForChild("BottomBar"))
 local ItemTile = require(UI:WaitForChild("ItemTile"))
 local Theme = require(UI:WaitForChild("Theme"))
 local Window = require(UI:WaitForChild("Window"))
@@ -194,10 +195,7 @@ function CollectionController:Init()
 	gui.ResetOnSpawn = false
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	local toggle = Theme.button("📖 สมุดสะสม", "gold", gui)
-	toggle.Size = UDim2.fromOffset(150, 46)
-	toggle.Position = UDim2.new(0, 316, 1, -58)
-	Theme.goldBorder(toggle, 2).Color = Theme.redDeep
+	local toggle = BottomBar.add("📖", "สมุดสะสม", 3)
 
 	window = Window.create(gui, "📖 สมุดสะสม")
 

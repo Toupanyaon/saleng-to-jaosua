@@ -58,7 +58,7 @@ function CargoService:BagFreeSpace(player: Player): number
 	if not data then
 		return 0
 	end
-	return CargoLogic.freeSpace(data.Bag, Upgrades.bag(data.BagTier).capacity)
+	return CargoLogic.freeSpace(data.Bag, BonusService:BagCapacity(player))
 end
 
 function CargoService:VehicleCount(player: Player): number
@@ -151,7 +151,7 @@ function CargoService:AddToBag(player: Player, itemId: string): boolean
 	if not data or not Items.byId[itemId] then
 		return false
 	end
-	local capacity = Upgrades.bag(data.BagTier).capacity
+	local capacity = BonusService:BagCapacity(player)
 	if not CargoLogic.add(data.Bag, itemId, capacity) then
 		return false
 	end

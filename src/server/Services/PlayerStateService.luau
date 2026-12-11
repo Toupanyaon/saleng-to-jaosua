@@ -12,7 +12,9 @@ local CollectionLogic = require(Shared.Collection.CollectionLogic)
 local Upgrades = require(Shared.Config.Upgrades)
 local ZoneLogic = require(Shared.Zones.ZoneLogic)
 
+local BonusService = require(script.Parent.BonusService)
 local DataService = require(script.Parent.DataService)
+local PlayerEvents = require(script.Parent.Parent.PlayerEvents)
 
 local CASH_STAT_NAME = "เงิน"
 
@@ -41,7 +43,7 @@ function PlayerStateService:Refresh(player: Player)
 	-- Bag carried on foot
 	player:SetAttribute("BagCount", #data.Bag)
 	player:SetAttribute("BagItems", CargoLogic.encodeCounts(data.Bag))
-	player:SetAttribute("BagCapacity", bag.capacity)
+	player:SetAttribute("BagCapacity", BonusService:BagCapacity(player))
 	player:SetAttribute("BagId", bag.id)
 	-- Upgrades and collection
 	player:SetAttribute("VehicleId", vehicle.id)
@@ -55,6 +57,10 @@ function PlayerStateService:Refresh(player: Player)
 	end
 	table.sort(owned)
 	player:SetAttribute("Cosmetics", table.concat(owned, ","))
+	player:SetAttribute("EquippedHorn", data.EquippedHorn or "")
+	player:SetAttribute("EquippedSmoke", data.EquippedSmoke or "")
+	player:SetAttribute("EquippedTitle", data.EquippedTitle or "")
+	player:SetAttribute("EmpireLevel", data.Empire.Level)
 	player:SetAttribute("ToolId", tool.id)
 	player:SetAttribute("DigTime", tool.digTime)
 	player:SetAttribute("FoundItems", CollectionLogic.encode(data.Index))
@@ -72,6 +78,9 @@ function PlayerStateService:Refresh(player: Player)
 end
 
 function PlayerStateService:Start()
+	PlayerEvents.on("passes", function(player)
+		PlayerStateService:Refresh(player)
+	end)
 	DataService:OnLoaded(function(player)
 		local leaderstats = Instance.new("Folder")
 		leaderstats.Name = "leaderstats"

@@ -1,27 +1,162 @@
 --!strict
--- Cosmetic items (paints, horns, exhaust smoke, name titles). Phase 1 adds the login-streak paint;
--- the Robux shop (phase 6) adds the rest. Pure data (no Roblox APIs, no requires).
+-- Cosmetic items: vehicle paints, horns, exhaust smoke and name titles. They change how things
+-- look and sound, never how the game plays. Pure data (no Roblox APIs, no requires).
+-- The ones on sale are Developer Products: create each in Creator Hub and paste its id.
+
+export type Kind = "paint" | "horn" | "smoke" | "title"
 
 export type Cosmetic = {
 	id: string,
 	name: string,
-	kind: "paint" | "horn" | "smoke" | "title",
+	kind: Kind,
+	icon: string,
 	buyable: boolean, -- false: only from rewards
+	productId: number?, -- 0 or nil = not on sale yet
+	price: number?, -- Robux, shown when Roblox can't be asked
 	color: { number }?, -- paints: RGB
 	material: string?, -- paints: Enum.Material name
+	reflectance: number?, -- paints: 0..1
+	pattern: string?, -- paints: "thai" = gold ornaments on the body
+	colors: { { number } }?, -- smoke: RGB steps from puff to fade
+	minEmpireLevel: number?, -- can only be bought from this empire level
 }
 
 local byId: { [string]: Cosmetic } = {
+	-- Rewards
 	silverPaint = {
 		id = "silverPaint",
 		name = "เงินยวง",
 		kind = "paint",
-		buyable = false, -- 7-day login streak reward
+		icon = "🥈",
+		buyable = false, -- 7-day login streak
 		color = { 205, 210, 220 },
 		material = "Metal",
+	},
+	goldLeafPaint = {
+		id = "goldLeafPaint",
+		name = "ทองคำเปลว",
+		kind = "paint",
+		icon = "🏆",
+		buyable = false, -- premium safe
+		color = { 255, 200, 70 },
+		material = "Metal",
+		reflectance = 0.25,
+	},
+	-- On sale
+	chromePaint = {
+		id = "chromePaint",
+		name = "สีโครเมียม",
+		kind = "paint",
+		icon = "🪞",
+		buyable = true,
+		productId = 0,
+		price = 99,
+		color = { 225, 230, 238 },
+		material = "Metal",
+		reflectance = 0.55,
+	},
+	kranokPaint = {
+		id = "kranokPaint",
+		name = "ลายกนกทอง",
+		kind = "paint",
+		icon = "🏵️",
+		buyable = true,
+		productId = 0,
+		price = 199,
+		color = { 120, 14, 24 },
+		pattern = "thai",
+	},
+	neonPaint = {
+		id = "neonPaint",
+		name = "สีนีออนเรืองแสง",
+		kind = "paint",
+		icon = "🌈",
+		buyable = true,
+		productId = 0,
+		price = 149,
+		color = { 60, 255, 190 },
+		material = "Neon",
+	},
+	hornTuktuk = {
+		id = "hornTuktuk",
+		name = "แตรปู๊นปู๊น",
+		kind = "horn",
+		icon = "📯",
+		buyable = true,
+		productId = 0,
+		price = 49,
+	},
+	hornMarket = {
+		id = "hornMarket",
+		name = "แตรรถพุ่มพวง",
+		kind = "horn",
+		icon = "🎶",
+		buyable = true,
+		productId = 0,
+		price = 79,
+	},
+	smokeGold = {
+		id = "smokeGold",
+		name = "ควันท่อสีทอง",
+		kind = "smoke",
+		icon = "💨",
+		buyable = true,
+		productId = 0,
+		price = 79,
+		colors = { { 255, 225, 120 }, { 226, 160, 40 } },
+	},
+	smokeRainbow = {
+		id = "smokeRainbow",
+		name = "ควันท่อสีรุ้ง",
+		kind = "smoke",
+		icon = "🌈",
+		buyable = true,
+		productId = 0,
+		price = 99,
+		colors = {
+			{ 255, 90, 90 },
+			{ 255, 200, 70 },
+			{ 110, 230, 110 },
+			{ 90, 170, 255 },
+			{ 200, 110, 255 },
+		},
+	},
+	titleBoss = {
+		id = "titleBoss",
+		name = "เถ้าแก่",
+		kind = "title",
+		icon = "🏷️",
+		buyable = true,
+		productId = 0,
+		price = 49,
+	},
+	titleJaosua = {
+		id = "titleJaosua",
+		name = "เจ้าสัว",
+		kind = "title",
+		icon = "👑",
+		buyable = true,
+		productId = 0,
+		price = 99,
+		minEmpireLevel = 3,
 	},
 }
 
 return {
 	byId = byId,
+	-- Shop order; rewards come first and show only to those who have them.
+	order = {
+		"silverPaint",
+		"goldLeafPaint",
+		"chromePaint",
+		"neonPaint",
+		"kranokPaint",
+		"hornTuktuk",
+		"hornMarket",
+		"smokeGold",
+		"smokeRainbow",
+		"titleBoss",
+		"titleJaosua",
+	},
+	HORN_COOLDOWN = 3, -- seconds
 }

@@ -5,8 +5,10 @@
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local DevProducts = require(Shared.Config.DevProducts)
 local GamePasses = require(Shared.Config.GamePasses)
 local Multipliers = require(Shared.Economy.Multipliers)
 local Daily = require(Shared.Config.Daily)
@@ -16,26 +18,37 @@ local Upgrades = require(Shared.Config.Upgrades)
 
 local DataService = require(script.Parent.DataService)
 local FriendService = require(script.Parent.FriendService)
-
-type PassKey = "doubleCash" | "autoSell"
+local PlayerEvents = require(script.Parent.Parent.PlayerEvents)
 
 local owned: { [Player]: { [string]: boolean } } = {}
+local serverBoostEnds = 0 -- Workspace:GetServerTimeNow()
 
 local BonusService = {}
 
-local function checkOwnership(player: Player, key: PassKey)
-	local pass = GamePasses[key]
-	if not pass or pass.id == 0 then
+-- The player owns this pass from now on. Listeners of "passes" refresh whatever it changes.
+function BonusService:GivePass(player: Player, key: string)
+	local passes = owned[player] or {}
+	owned[player] = passes
+	passes[key] = true
+	local keys = {}
+	for passKey in passes do
+		table.insert(keys, passKey)
+	end
+	player:SetAttribute("Passes", table.concat(keys, ","))
+	PlayerEvents.fire("passes", player)
+end
+
+local function checkOwnership(player: Player, key: string, pass: GamePasses.Pass)
+	if pass.id == 0 then
 		return
 	end
 	local ok, result = pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, pass.id)
-	if ok and result then
-		owned[player] = owned[player] or {}
-		owned[player][key] = true
+	if ok and result and player.Parent == Players then
+		BonusService:GivePass(player, key)
 	end
 end
 
-function BonusService:Owns(player: Player, key: PassKey): boolean
+function BonusService:Owns(player: Player, key: string): boolean
 	local passes = owned[player]
 	return passes ~= nil and passes[key] == true
 end
@@ -55,7 +68,25 @@ function BonusService:GetSources(player: Player): { Multipliers.Source }
 		end
 	end
 	if BonusService:Owns(player, "doubleCash") then
-		table.insert(sources, { id = "gamepass:doubleCash", stat = "cash", kind = "mult", value = 2 })
+		table.insert(
+			sources,
+			{ id = "gamepass:doubleCash", stat = "cash", kind = "mult", value = DevProducts.DOUBLE_CASH }
+		)
+	end
+	if BonusService:Owns(player, "vip") then
+		table.insert(sources, { id = "gamepass:vip", stat = "cash", kind = "add", value = DevProducts.VIP_CASH_BONUS })
+	end
+	if BonusService:Owns(player, "luckyForever") then
+		table.insert(
+			sources,
+			{ id = "gamepass:luckyForever", stat = "luck", kind = "mult", value = DevProducts.LUCKY_FOREVER }
+		)
+	end
+	if serverBoostEnds > Workspace:GetServerTimeNow() then
+		table.insert(
+			sources,
+			{ id = "serverBoost", stat = "luck", kind = "mult", value = DevProducts.SERVER_BOOST_LUCK }
+		)
 	end
 	local friends = SocialLogic.friendBonus(FriendService:Count(player), Social.FRIEND_BONUS, Social.FRIEND_BONUS_MAX)
 	if friends > 0 then
@@ -68,10 +99,27 @@ function BonusService:Compute(player: Player, stat: Multipliers.Stat): number
 	return Multipliers.compute(BonusService:GetSources(player), stat)
 end
 
+-- How many items the player's bag holds, with the bigger-bag pass.
+function BonusService:BagCapacity(player: Player): number
+	local data = DataService:Get(player)
+	if not data then
+		return 0
+	end
+	local extra = if BonusService:Owns(player, "bigBag") then DevProducts.BIG_BAG_SLOTS else 0
+	return Upgrades.bag(data.BagTier).capacity + extra
+end
+
+-- Luck for everyone here; buying more adds time.
+function BonusService:AddServerBoost(seconds: number)
+	serverBoostEnds = math.max(serverBoostEnds, Workspace:GetServerTimeNow()) + seconds
+	Workspace:SetAttribute("ServerBoostEndsAt", serverBoostEnds)
+end
+
 function BonusService:Start()
 	DataService:OnLoaded(function(player)
-		checkOwnership(player, "doubleCash")
-		checkOwnership(player, "autoSell")
+		for key, pass in GamePasses do
+			task.spawn(checkOwnership, player, key, pass)
+		end
 	end)
 
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
@@ -80,8 +128,7 @@ function BonusService:Start()
 		end
 		for key, pass in GamePasses do
 			if pass.id ~= 0 and pass.id == passId then
-				owned[player] = owned[player] or {}
-				owned[player][key] = true
+				BonusService:GivePass(player, key)
 			end
 		end
 	end)
@@ -91,7 +138,7 @@ function BonusService:Start()
 	end)
 
 	-- Potion countdown, once a second, only for players in this server. The HUD reads the
-	-- LuckPotion / CashPotion attributes (seconds left).
+	-- LuckPotion / CashPotion attributes (seconds left) and LuckTotal (all luck bonuses together).
 	task.spawn(function()
 		while true do
 			task.wait(1)
@@ -102,6 +149,7 @@ function BonusService:Start()
 					data.Potions.cash = math.max(data.Potions.cash - 1, 0)
 					player:SetAttribute("LuckPotion", data.Potions.luck)
 					player:SetAttribute("CashPotion", data.Potions.cash)
+					player:SetAttribute("LuckTotal", BonusService:Compute(player, "luck"))
 				end
 			end
 		end

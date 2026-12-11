@@ -70,4 +70,11 @@ return {
 	SetSeatsOpen = event("SetSeatsOpen"),
 	-- Tutorial: client -> server (), skip it for good.
 	SkipTutorial = event("SkipTutorial"),
+	-- Robux shop: client asks to buy (key); the server opens Roblox's purchase window.
+	-- Cosmetics: client wears one (kind, id | "" to take off), or honks; the server tells everyone
+	-- whose horn to play (chassis part, horn id).
+	BuyRobux = event("BuyRobux"),
+	EquipCosmetic = event("EquipCosmetic"),
+	Horn = event("Horn"),
+	HornPlayed = event("HornPlayed"),
 }
