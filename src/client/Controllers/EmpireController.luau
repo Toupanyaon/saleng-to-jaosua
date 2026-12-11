@@ -30,6 +30,7 @@ local EmpireEnding = Remotes:WaitForChild("EmpireEnding") :: RemoteEvent
 
 local UI = script.Parent.Parent:WaitForChild("UI")
 local ItemTile = require(UI:WaitForChild("ItemTile"))
+local Sfx = require(UI:WaitForChild("Sfx"))
 local Theme = require(UI:WaitForChild("Theme"))
 local Window = require(UI:WaitForChild("Window"))
 
@@ -288,6 +289,7 @@ local function playSound(position: Vector3, soundId: string, speed: number, volu
 	sound.PlaybackSpeed = speed
 	sound.Volume = volume
 	sound.RollOffMaxDistance = 200
+	sound.SoundGroup = Sfx.group
 	sound.Parent = anchor
 	sound:Play()
 	Debris:AddItem(anchor, 5)

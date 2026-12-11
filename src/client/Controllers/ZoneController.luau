@@ -210,6 +210,11 @@ local function showBanner(text: string, color: Color3)
 	end)
 end
 
+-- The zone the player is in, or nil before the first check.
+function ZoneController.Zone(): string?
+	return currentZoneId
+end
+
 -- The unlock moment: the gate drops into the ground with a gold flash, then a big banner.
 local function playUnlock(zoneId: string)
 	local zone = Zones.byId[zoneId]

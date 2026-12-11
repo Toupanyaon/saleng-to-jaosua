@@ -2,7 +2,11 @@
 -- A centered window in the game theme (red, gold border, gold title) with a close button,
 -- sized to fit phones and PCs. Shared by the inventory, shop and collection windows.
 
+local Fit = require(script.Parent:WaitForChild("Fit"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
+
+local MIN_SIZE = Vector2.new(540, 350) -- the shop's sell bar needs this much
+local MAX_SIZE = Vector2.new(800, 560)
 
 export type Window = {
 	frame: Frame,
@@ -36,16 +40,20 @@ function Window.create(parent: Instance, titleText: string): Window
 	local frame = Instance.new("Frame")
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	frame.Position = UDim2.fromScale(0.5, 0.5)
-	frame.Size = UDim2.fromScale(0.7, 0.72)
 	frame.Visible = false
 	frame.Parent = parent
 	Theme.panel(frame).Thickness = 3
 	table.insert(allFrames, frame)
 
-	local limits = Instance.new("UISizeConstraint")
-	limits.MinSize = Vector2.new(520, 300) -- the shop's sell bar needs this width
-	limits.MaxSize = Vector2.new(800, 560)
-	limits.Parent = frame
+	-- Laid out no smaller than MIN_SIZE; a screen smaller than that gets the same window, shrunk.
+	local scale = Instance.new("UIScale")
+	scale.Parent = frame
+	Fit.watch(frame, function(screenX, screenY)
+		local width = math.clamp(screenX * 0.7, MIN_SIZE.X, MAX_SIZE.X)
+		local height = math.clamp(screenY * 0.72, MIN_SIZE.Y, MAX_SIZE.Y)
+		frame.Size = UDim2.fromOffset(width, height)
+		scale.Scale = math.min(1, screenX * 0.96 / width, screenY * 0.96 / height)
+	end)
 
 	-- Title band: darker red with a gold line underneath.
 	local band = Instance.new("Frame")
@@ -68,8 +76,8 @@ function Window.create(parent: Instance, titleText: string): Window
 	}, band)
 
 	local close = Theme.button("X", "red", band)
-	close.Size = UDim2.fromOffset(40, 40)
-	close.Position = UDim2.new(1, -50, 0, 7)
+	close.Size = UDim2.fromOffset(52, 46)
+	close.Position = UDim2.new(1, -58, 0, 4)
 	Theme.goldBorder(close, 2)
 
 	local body = Instance.new("Frame")

@@ -194,7 +194,7 @@ function InventoryController:Init()
 	-- Free old-safe openings (7-day login reward) are used from here.
 	safeButton = Theme.button("", "gold", window.title.Parent :: Instance)
 	safeButton.Size = UDim2.fromOffset(170, 40)
-	safeButton.Position = UDim2.new(1, -230, 0, 7)
+	safeButton.Position = UDim2.new(1, -236, 0, 7)
 	safeButton.Visible = false
 	safeButton.Activated:Connect(function()
 		OpenFreeSafe:FireServer()

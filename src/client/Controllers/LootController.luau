@@ -144,6 +144,9 @@ local function shakeOffset(strength: number): CFrame
 end
 
 local function shakeCamera(strength: number, duration: number)
+	if player:GetAttribute("ShakeOff") == true then
+		return
+	end
 	local elapsed = 0
 	RunService:UnbindFromRenderStep(SHAKE_NAME)
 	RunService:BindToRenderStep(SHAKE_NAME, Enum.RenderPriority.Camera.Value + 1, function(dt)
@@ -212,7 +215,8 @@ local function zoomIn(seconds: number)
 			return
 		end
 		local t = TweenService:GetValue(math.min(elapsed / 0.5, 1), Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-		camera.CFrame = from:Lerp(goal, t) * shakeOffset(0.8 * (1 - elapsed / seconds) ^ 2)
+		local strength = if player:GetAttribute("ShakeOff") == true then 0 else 0.8
+		camera.CFrame = from:Lerp(goal, t) * shakeOffset(strength * (1 - elapsed / seconds) ^ 2)
 	end)
 end
 

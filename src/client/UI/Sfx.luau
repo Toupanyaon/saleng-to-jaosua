@@ -53,6 +53,9 @@ function Sfx.play(track: string, at: BasePart?)
 	end
 end
 
+-- For sounds other code plays itself.
+Sfx.group = group
+
 function Sfx.setMuted(muted: boolean)
 	group.Volume = if muted then 0 else 1
 end

@@ -77,4 +77,6 @@ return {
 	EquipCosmetic = event("EquipCosmetic"),
 	Horn = event("Horn"),
 	HornPlayed = event("HornPlayed"),
+	-- Settings: client turns one on or off ("MusicOff" | "EffectsOff" | "ShakeOff", boolean).
+	SetSetting = event("SetSetting"),
 }

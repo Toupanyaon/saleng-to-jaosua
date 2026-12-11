@@ -19,6 +19,7 @@ local function build(): Frame
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "BottomBar"
 	gui.ResetOnSpawn = false
+	gui.DisplayOrder = -1 -- windows go on top
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 	local frame = Instance.new("Frame")

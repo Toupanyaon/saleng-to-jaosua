@@ -69,8 +69,8 @@ function InviteController:Init()
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	card = Instance.new("Frame")
-	card.AnchorPoint = Vector2.new(1, 0)
-	card.Position = UDim2.new(1, -12, 0, 64)
+	card.AnchorPoint = Vector2.new(1, 0.5)
+	card.Position = UDim2.new(1, -12, 0.45, 0)
 	card.Size = UDim2.fromOffset(260, 100)
 	card.Visible = false
 	card.Parent = gui

@@ -13,6 +13,7 @@ local Items = require(Shared:WaitForChild("Config"):WaitForChild("Items"))
 local NumberFormat = require(Shared:WaitForChild("Economy"):WaitForChild("NumberFormat"))
 local Upgrades = require(Shared:WaitForChild("Config"):WaitForChild("Upgrades"))
 local BottomBar = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("BottomBar"))
+local Fit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Fit"))
 local LeftColumn = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("LeftColumn"))
 local Theme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Theme"))
 
@@ -30,11 +31,16 @@ local Prices = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Pri
 local player = Players.LocalPlayer
 
 local TOAST_SECONDS = 3
+local CASH_COUNT_SECONDS = 0.4
 local MAX_TOASTS = 5
+local LEFT_COLUMN_SPACE = 254 -- pixels kept free on each side of the toasts
+local GARAGE_SIZE = Vector2.new(400, 280)
+local BOTTOM_BAR_SPACE = 74
 
 local HudController = {}
 
 local cashLabel: TextLabel
+local cashScale: UIScale
 local bagLabel: TextLabel
 local vehicleLabel: TextLabel
 local toastHolder: Frame
@@ -124,8 +130,36 @@ local function setRow(row: Row, title: string, currentName: string, nextTier: { 
 	end
 end
 
+-- The money counts up (or down) to its new value instead of jumping, and the label bounces.
+local shownCash = 0
+local cashTarget = 0
+local cashSerial = 0
+local function showCash(target: number)
+	if target == cashTarget then
+		return
+	end
+	cashTarget = target
+	cashSerial += 1
+	local serial = cashSerial
+	local from = shownCash
+	if target > from and from > 0 then
+		cashScale.Scale = 1.15
+		TweenService:Create(cashScale, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	end
+	task.spawn(function()
+		local started = os.clock()
+		local t = 0
+		while t < 1 and serial == cashSerial do
+			t = math.min((os.clock() - started) / CASH_COUNT_SECONDS, 1)
+			shownCash = from + (target - from) * t
+			cashLabel.Text = "฿ " .. NumberFormat.short(math.floor(shownCash))
+			task.wait()
+		end
+	end)
+end
+
 local function refresh()
-	cashLabel.Text = "฿ " .. NumberFormat.short(attr("Cash", 0))
+	showCash(attr("Cash", 0))
 
 	local bagCount, bagCap = attr("BagCount", 0), attr("BagCapacity", 0)
 	bagLabel.Text = string.format("🎒 กระสอบ %d/%d", bagCount, bagCap)
@@ -234,7 +268,7 @@ end
 
 local function buildRow(kind: string, order: number)
 	local row = Instance.new("Frame")
-	row.Size = UDim2.new(1, 0, 0, 40)
+	row.Size = UDim2.new(1, 0, 0, 46)
 	row.BackgroundTransparency = 1
 	row.LayoutOrder = order
 	row.Parent = garage
@@ -262,13 +296,21 @@ function HudController:Init()
 	padding.PaddingLeft = UDim.new(0, 10)
 	padding.PaddingTop = UDim.new(0, 6)
 	padding.Parent = stats
-	cashLabel = Theme.label({ Size = UDim2.new(1, -10, 0, 38), TextColor3 = Theme.goldLight }, stats)
+	cashLabel = Theme.label({ Size = UDim2.new(1, -10, 0, 38), TextColor3 = Theme.goldLight, Text = "฿ 0" }, stats)
+	cashScale = Instance.new("UIScale")
+	cashScale.Parent = cashLabel
 	bagLabel = Theme.label({ Size = UDim2.new(1, -10, 0, 28), Position = UDim2.fromOffset(0, 40) }, stats)
 	vehicleLabel = Theme.label({ Size = UDim2.new(1, -10, 0, 28), Position = UDim2.fromOffset(0, 70) }, stats)
 
 	toastHolder = Instance.new("Frame")
-	toastHolder.Size = UDim2.fromOffset(440, 200)
-	toastHolder.Position = UDim2.new(0.5, -220, 0, 12)
+	-- Between the left column and, on the right, the same space.
+	toastHolder.AnchorPoint = Vector2.new(0.5, 0)
+	toastHolder.Size = UDim2.new(1, -2 * LEFT_COLUMN_SPACE, 0, 200)
+	toastHolder.Position = UDim2.new(0.5, 0, 0, 12)
+	local toastLimits = Instance.new("UISizeConstraint")
+	toastLimits.MinSize = Vector2.new(240, 0)
+	toastLimits.MaxSize = Vector2.new(440, math.huge)
+	toastLimits.Parent = toastHolder
 	toastHolder.BackgroundTransparency = 1
 	toastHolder.Parent = gui
 	local toastLayout = Instance.new("UIListLayout")
@@ -278,10 +320,12 @@ function HudController:Init()
 
 	-- Garage: upgrades and paint.
 	garage = Instance.new("Frame")
-	garage.Size = UDim2.fromOffset(400, 258)
-	garage.Position = UDim2.new(0, 12, 1, -328)
+	garage.AnchorPoint = Vector2.new(0.5, 1)
+	garage.Size = UDim2.fromOffset(GARAGE_SIZE.X, GARAGE_SIZE.Y)
+	garage.Position = UDim2.new(0.5, 0, 1, -BOTTOM_BAR_SPACE)
 	garage.Visible = false
 	garage.Parent = gui
+	Fit.inside(garage, GARAGE_SIZE.X, GARAGE_SIZE.Y, 24, BOTTOM_BAR_SPACE + 8)
 	Theme.panel(garage)
 	local garagePadding = Instance.new("UIPadding")
 	garagePadding.PaddingLeft = UDim.new(0, 10)

@@ -3,20 +3,26 @@
 -- controller adds its own row; hidden rows leave no gap. Shrinks a little on short screens.
 
 local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local WIDTH = 230
 local FULL_SIZE_HEIGHT = 560 -- screens at least this tall show it full size
-local MIN_SCALE = 0.72
+local MIN_SCALE = 0.85
+local CHIP_HEIGHT = 34
+local CHIP_HEIGHT_TOUCH = 52 -- a finger needs 44 px, after the smallest scale
+local CHIP_ORDER = 3
 
 local LeftColumn = {}
 
 local holder: Frame? = nil
+local chipRow: Frame? = nil
 
 local function build(): Frame
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "LeftColumn"
 	gui.ResetOnSpawn = false
+	gui.DisplayOrder = -1 -- windows go on top
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 	local frame = Instance.new("Frame")
@@ -50,6 +56,14 @@ function LeftColumn.add(height: number, order: number): Frame
 	row.BackgroundTransparency = 1
 	row.LayoutOrder = order
 	row.Parent = parent
+	return row
+end
+
+-- The one row of small buttons (crew, friends, settings).
+function LeftColumn.chips(): Frame
+	local row = chipRow
+		or LeftColumn.add(if UserInputService.TouchEnabled then CHIP_HEIGHT_TOUCH else CHIP_HEIGHT, CHIP_ORDER)
+	chipRow = row
 	return row
 end
 

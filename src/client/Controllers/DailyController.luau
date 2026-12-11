@@ -239,7 +239,7 @@ function DailyController:Init()
 	dailyButton =
 		Theme.button("🎁 รางวัลรายวัน", "gold", questWindow.title.Parent :: Instance)
 	dailyButton.Size = UDim2.fromOffset(170, 40)
-	dailyButton.Position = UDim2.new(1, -230, 0, 7)
+	dailyButton.Position = UDim2.new(1, -236, 0, 7)
 	dailyButton.Visible = false
 	questWindow.title.Size = UDim2.new(1, -250, 0, 38)
 

@@ -25,8 +25,6 @@ local HudController = require(script.Parent:WaitForChild("HudController"))
 
 local player = Players.LocalPlayer
 
-local CHIP_HEIGHT = 34
-
 local CrewController = {}
 
 local window: Window.Window
@@ -236,9 +234,9 @@ local function showInvite(crewId: number, fromName: string)
 	end)
 end
 
-local function chip(row_: Instance, x: number, kind: Theme.ButtonKind): TextButton
-	local button = Theme.button("", kind, row_)
-	button.Size = UDim2.fromOffset(112, CHIP_HEIGHT)
+local function chip(parent: Instance, x: number, kind: Theme.ButtonKind): TextButton
+	local button = Theme.button("", kind, parent)
+	button.Size = UDim2.new(0, 84, 1, 0)
 	button.Position = UDim2.fromOffset(x, 0)
 	Theme.goldBorder(button, 1.5)
 	return button
@@ -250,9 +248,9 @@ function CrewController:Init()
 	gui.ResetOnSpawn = false
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	local chips = LeftColumn.add(CHIP_HEIGHT, 3)
+	local chips = LeftColumn.chips()
 	crewChip = chip(chips, 0, "red")
-	friendChip = chip(chips, 118, "red")
+	friendChip = chip(chips, 90, "red")
 
 	window = Window.create(gui, "👥 แก๊งและเพื่อน")
 	mine = Window.sidePanel(window.body, UDim2.new(0.5, -6, 1, 0), UDim2.new())

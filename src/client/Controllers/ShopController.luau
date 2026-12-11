@@ -180,18 +180,18 @@ function ShopController:Init()
 	window = Window.create(gui, "🏪 ร้าน")
 	window.close.Activated:Connect(close)
 
-	grid = Window.grid(window.body, UDim2.new(1, 0, 1, -104), UDim2.new())
+	grid = Window.grid(window.body, UDim2.new(1, 0, 1, -120), UDim2.new())
 
 	-- Bottom bar: selected item, quantity, sell buttons.
 	local bar = Instance.new("Frame")
-	bar.Size = UDim2.new(1, 0, 0, 96)
-	bar.Position = UDim2.new(0, 0, 1, -96)
+	bar.Size = UDim2.new(1, 0, 0, 112)
+	bar.Position = UDim2.new(0, 0, 1, -112)
 	bar.Parent = window.body
 	Theme.panel(bar, Theme.redDark)
 
 	selectedLabel = Instance.new("TextLabel")
 	selectedLabel.BackgroundTransparency = 1
-	selectedLabel.Size = UDim2.new(0.34, -10, 0, 40)
+	selectedLabel.Size = UDim2.new(0.3, -14, 0, 40)
 	selectedLabel.Position = UDim2.fromOffset(10, 6)
 	selectedLabel.Font = FONT
 	selectedLabel.TextScaled = true
@@ -199,33 +199,33 @@ function ShopController:Init()
 	selectedLabel.Parent = bar
 
 	minusButton = Theme.button("-", "disabled", bar)
-	minusButton.Size = UDim2.fromOffset(40, 40)
-	minusButton.Position = UDim2.new(0.34, 0, 0, 6)
+	minusButton.Size = UDim2.fromOffset(48, 46)
+	minusButton.Position = UDim2.new(0.3, 0, 0, 6)
 
 	qtyLabel = Instance.new("TextLabel")
 	qtyLabel.BackgroundTransparency = 1
-	qtyLabel.Size = UDim2.fromOffset(80, 40)
-	qtyLabel.Position = UDim2.new(0.34, 44, 0, 6)
+	qtyLabel.Size = UDim2.fromOffset(72, 46)
+	qtyLabel.Position = UDim2.new(0.3, 52, 0, 6)
 	qtyLabel.Font = FONT
 	qtyLabel.TextScaled = true
 	qtyLabel.TextColor3 = Theme.white
 	qtyLabel.Parent = bar
 
 	plusButton = Theme.button("+", "disabled", bar)
-	plusButton.Size = UDim2.fromOffset(40, 40)
-	plusButton.Position = UDim2.new(0.34, 128, 0, 6)
+	plusButton.Size = UDim2.fromOffset(48, 46)
+	plusButton.Position = UDim2.new(0.3, 128, 0, 6)
 
 	maxButton = Theme.button("ทั้งหมด", "disabled", bar)
-	maxButton.Size = UDim2.fromOffset(70, 40)
-	maxButton.Position = UDim2.new(0.34, 172, 0, 6)
+	maxButton.Size = UDim2.fromOffset(70, 46)
+	maxButton.Position = UDim2.new(0.3, 182, 0, 6)
 
 	sellButton = Theme.button("ขาย", "disabled", bar)
-	sellButton.Size = UDim2.new(0.66, -262, 0, 40)
-	sellButton.Position = UDim2.new(0.34, 252, 0, 6)
+	sellButton.Size = UDim2.new(0.7, -268, 0, 46)
+	sellButton.Position = UDim2.new(0.3, 258, 0, 6)
 
 	sellAllButton = Theme.button("ขายทุกอย่างที่ร้านรับ", "disabled", bar)
-	sellAllButton.Size = UDim2.new(1, -20, 0, 36)
-	sellAllButton.Position = UDim2.fromOffset(10, 52)
+	sellAllButton.Size = UDim2.new(1, -20, 0, 46)
+	sellAllButton.Position = UDim2.fromOffset(10, 58)
 
 	minusButton.Activated:Connect(function()
 		if selectedId then

@@ -62,6 +62,7 @@ export type PlayerData = {
 	ReferralRewardsDay: number,
 	-- Events
 	EventItems: { [string]: boolean },
+	Settings: { [string]: boolean }, -- what the player turned off
 }
 
 local TEMPLATE: PlayerData = {
@@ -96,6 +97,7 @@ local TEMPLATE: PlayerData = {
 	ReferralRewardsToday = 0,
 	ReferralRewardsDay = 0,
 	EventItems = {},
+	Settings = {},
 }
 
 local PLAYTIME_TICK = 5
