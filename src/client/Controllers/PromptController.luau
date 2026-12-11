@@ -2,8 +2,11 @@
 -- Local-only prompt tweaks:
 --   * dig prompts use this player's own tool time, so a better tool means a shorter full hold
 --     (the server enforces the real cooldown)
---   * vehicle prompts carry an "Audience" attribute: "Owner" prompts (drive, load) are hidden on
---     other players' screens, "Others" prompts (steal) are hidden on the owner's screen.
+--   * prompts with an "Audience" attribute appear only for the players they are for:
+--       Owner   the owner of the vehicle or plot (drive, load)
+--       Others  everyone else who isn't in the owner's crew (steal)
+--       Crew    the owner's crew, while they have something in their bag (load onto it)
+--       Riders  whoever may ride along: crew, friends, or anyone if the owner allows it
 --     The server still checks who triggered every prompt.
 --
 -- The hold time must be set before a prompt appears: the default prompt UI reads HoldDuration
@@ -32,22 +35,70 @@ local function applyDigTime(prompt: ProximityPrompt)
 	end
 end
 
--- True when this player should not see the prompt at all.
-local function hiddenForMe(prompt: ProximityPrompt): boolean
-	local audience = prompt:GetAttribute("Audience")
-	if audience ~= "Owner" and audience ~= "Others" then
-		return false
-	end
+local audiencePrompts: { [ProximityPrompt]: boolean } = {}
+
+local function ownerIdOf(prompt: ProximityPrompt): number?
 	local node: Instance? = prompt.Parent
 	while node and node ~= Workspace do
 		local owner = node:GetAttribute("OwnerUserId")
-		if owner ~= nil then
-			local mine = owner == player.UserId
-			return if audience == "Owner" then not mine else mine
+		if type(owner) == "number" then
+			return owner
 		end
 		node = node.Parent
 	end
-	return false
+	return nil
+end
+
+-- Whether this player is one of the people the prompt is for.
+local function isForMe(prompt: ProximityPrompt): boolean
+	local ownerId = ownerIdOf(prompt)
+	if not ownerId then
+		return true
+	end
+	local audience = prompt:GetAttribute("Audience")
+	local mine = ownerId == player.UserId
+	if audience == "Owner" then
+		return mine
+	elseif mine then
+		return false
+	end
+	local owner = Players:GetPlayerByUserId(ownerId)
+	local crewId = player:GetAttribute("CrewId")
+	local sameCrew = owner ~= nil and crewId ~= nil and owner:GetAttribute("CrewId") == crewId
+	if audience == "Crew" then
+		local bag = player:GetAttribute("BagCount")
+		return sameCrew and type(bag) == "number" and bag > 0
+	elseif audience == "Riders" then
+		local friends = player:GetAttribute("FriendIds")
+		return sameCrew
+			or (owner ~= nil and owner:GetAttribute("SeatsOpen") == true)
+			or (type(friends) == "string" and string.find(friends, "," .. ownerId .. ",", 1, true) ~= nil)
+	end
+	return not sameCrew -- "Others"
+end
+
+-- The server says when a prompt is useful ("Shown", see server/Prompts); this screen adds who for.
+local function applyAudience(prompt: ProximityPrompt)
+	local wanted = prompt:GetAttribute("Shown") ~= false and isForMe(prompt)
+	if prompt.Enabled ~= wanted then
+		prompt.Enabled = wanted
+	end
+end
+
+local function applyAllAudiences()
+	for prompt in audiencePrompts do
+		applyAudience(prompt)
+	end
+end
+
+local function watchPlayer(other: Player)
+	other:GetAttributeChangedSignal("CrewId"):Connect(applyAllAudiences)
+	if other == player then
+		other:GetAttributeChangedSignal("FriendIds"):Connect(applyAllAudiences)
+		other:GetAttributeChangedSignal("BagCount"):Connect(applyAllAudiences)
+	else
+		other:GetAttributeChangedSignal("SeatsOpen"):Connect(applyAllAudiences)
+	end
 end
 
 local function track(instance: Instance)
@@ -63,13 +114,16 @@ local function track(instance: Instance)
 			end
 		end)
 	end
-	if hiddenForMe(instance) then
-		instance.Enabled = false
-		-- The server may toggle Enabled for everyone; turn it back off locally each time.
-		instance:GetPropertyChangedSignal("Enabled"):Connect(function()
-			if instance.Enabled then
-				instance.Enabled = false
-			end
+	if instance:GetAttribute("Audience") ~= nil and not audiencePrompts[instance] then
+		audiencePrompts[instance] = true
+		applyAudience(instance)
+		local function apply()
+			applyAudience(instance)
+		end
+		instance:GetPropertyChangedSignal("Enabled"):Connect(apply)
+		instance:GetAttributeChangedSignal("Shown"):Connect(apply)
+		instance.Destroying:Connect(function()
+			audiencePrompts[instance] = nil
 		end)
 	end
 end
@@ -79,6 +133,11 @@ function PromptController:Start()
 		track(descendant)
 	end
 	Workspace.DescendantAdded:Connect(track) -- new piles, vehicles, garbage-truck events
+
+	Players.PlayerAdded:Connect(watchPlayer)
+	for _, other in Players:GetPlayers() do
+		watchPlayer(other)
+	end
 
 	player:GetAttributeChangedSignal("DigTime"):Connect(function()
 		for prompt in digPrompts do

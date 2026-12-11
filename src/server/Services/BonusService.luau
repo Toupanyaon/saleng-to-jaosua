@@ -10,9 +10,12 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GamePasses = require(Shared.Config.GamePasses)
 local Multipliers = require(Shared.Economy.Multipliers)
 local Daily = require(Shared.Config.Daily)
+local Social = require(Shared.Config.Social)
+local SocialLogic = require(Shared.Social.SocialLogic)
 local Upgrades = require(Shared.Config.Upgrades)
 
 local DataService = require(script.Parent.DataService)
+local FriendService = require(script.Parent.FriendService)
 
 type PassKey = "doubleCash" | "autoSell"
 
@@ -53,6 +56,10 @@ function BonusService:GetSources(player: Player): { Multipliers.Source }
 	end
 	if BonusService:Owns(player, "doubleCash") then
 		table.insert(sources, { id = "gamepass:doubleCash", stat = "cash", kind = "mult", value = 2 })
+	end
+	local friends = SocialLogic.friendBonus(FriendService:Count(player), Social.FRIEND_BONUS, Social.FRIEND_BONUS_MAX)
+	if friends > 0 then
+		table.insert(sources, { id = "friends", stat = "cash", kind = "add", value = friends })
 	end
 	return sources
 end

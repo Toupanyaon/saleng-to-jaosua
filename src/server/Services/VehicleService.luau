@@ -5,6 +5,9 @@
 --   * Drive: the owner uses the "ขับรถ" prompt; the server seats them and hands physics to their
 --     client (VehicleController drives the constraints). Jumping gets out.
 --   * Load: "เทของขึ้นรถ" moves the bag onto the vehicle.
+--   * Ride: friends and crew members sit in the passenger seats (anyone, if the owner opened them).
+--     A vehicle with a passenger counts as guarded (StealService).
+--   * Crew: crew members can empty their own bags onto the vehicle.
 --   * Cargo pile on the bed follows how full the vehicle is.
 -- StealService attaches its own prompt to every vehicle through OnSpawned.
 
@@ -21,7 +24,10 @@ local CargoService = require(script.Parent.CargoService)
 local DataService = require(script.Parent.DataService)
 local PlayerStateService = require(script.Parent.PlayerStateService)
 local VehicleBuilder = require(script.Parent.Parent.Vehicles.VehicleBuilder)
+local CrewService = require(script.Parent.CrewService)
+local FriendService = require(script.Parent.FriendService)
 local Net = require(script.Parent.Parent.Net)
+local Prompts = require(script.Parent.Parent.Prompts)
 
 local SUMMON_COOLDOWN = 8
 local PLOT_SUMMON_COOLDOWN = 1
@@ -32,6 +38,7 @@ local vehicles: { [Player]: Model } = {}
 local lastSummon: { [Player]: number } = {}
 local lastPlotSummon: { [Player]: number } = {}
 local lastPaint: { [Player]: number } = {}
+local lastSeatsOpen: { [Player]: number } = {}
 local spawnedCallbacks: { (Player, Model) -> () } = {}
 
 local folder = Workspace:FindFirstChild("Vehicles")
@@ -68,6 +75,50 @@ function VehicleService:IsDriving(player: Player): boolean
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	return seat ~= nil and seat:IsA("VehicleSeat") and humanoid ~= nil and seat.Occupant == humanoid
+end
+
+local function passengerSeats(model: Model): { Seat }
+	local seats = {}
+	for _, child in model:GetChildren() do
+		if child:IsA("Seat") and child.Name == "PassengerSeat" then
+			table.insert(seats, child)
+		end
+	end
+	return seats
+end
+
+-- Whether someone is riding in this player's vehicle (besides its owner driving).
+function VehicleService:HasPassenger(player: Player): boolean
+	local model = VehicleService:Get(player)
+	if model then
+		for _, seat in passengerSeats(model) do
+			if seat.Occupant then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- Who may ride in this player's vehicle: crew and friends, or anyone if they opened the seats.
+local function mayRide(rider: Player, owner: Player): boolean
+	return rider ~= owner
+		and (
+			owner:GetAttribute("SeatsOpen") == true
+			or CrewService:SameCrew(rider, owner)
+			or FriendService:AreFriends(rider, owner)
+		)
+end
+
+-- Gets someone out of whatever seat they are in, at once (the weld would otherwise drag the
+-- vehicle along when the character is moved).
+function VehicleService:Unseat(humanoid: Humanoid)
+	local seat = humanoid.SeatPart
+	local weld = seat and seat:FindFirstChild("SeatWeld")
+	if weld then
+		weld:Destroy()
+	end
+	humanoid.Sit = false
 end
 
 -- Distance from a point to the edge of the player's vehicle (0 when touching), or math.huge.
@@ -142,10 +193,10 @@ local function refreshPrompts(player: Player)
 	local load = pile and pile:FindFirstChild("LoadPrompt")
 	local occupied = seat ~= nil and seat:IsA("VehicleSeat") and seat.Occupant ~= nil
 	if drive and drive:IsA("ProximityPrompt") then
-		drive.Enabled = not occupied
+		Prompts.setShown(drive, not occupied)
 	end
 	if load and load:IsA("ProximityPrompt") then
-		load.Enabled = #data.Bag > 0 and not occupied
+		Prompts.setShown(load, #data.Bag > 0 and not occupied)
 	end
 end
 
@@ -212,7 +263,7 @@ local function addPrompts(player: Player, model: Model)
 	load.RequiresLineOfSight = false
 	load.KeyboardKeyCode = Enum.KeyCode.R
 	load.UIOffset = Vector2.new(0, -90) -- sits above the drive prompt instead of on top of it
-	load.Enabled = false -- shown only while the bag has something (refreshPrompts)
+	Prompts.setShown(load, false) -- shown only while the bag has something (refreshPrompts)
 	load:SetAttribute("Audience", "Owner")
 	load.Parent = pile
 	load.Triggered:Connect(function(who)
@@ -249,6 +300,116 @@ local function addPrompts(player: Player, model: Model)
 	end)
 end
 
+-- How a crew member or rider uses someone else's vehicle.
+local function addFriendPrompts(owner: Player, model: Model)
+	local chassis = model.PrimaryPart :: BasePart
+	local pile = model:FindFirstChild("CargoPile") :: BasePart
+
+	local function usable(who: Player): boolean
+		local root = rootPart(who)
+		return who ~= owner
+			and vehicles[owner] == model
+			and root ~= nil
+			and VehicleService:DistanceTo(owner, root.Position) <= PROMPT_RANGE + 4
+	end
+
+	local load = Instance.new("ProximityPrompt")
+	load.Name = "CrewLoadPrompt"
+	load.ActionText = "เทของขึ้นรถแก๊ง"
+	load.ObjectText = "รถของ " .. owner.DisplayName
+	load.HoldDuration = 0.4
+	load.MaxActivationDistance = PROMPT_RANGE
+	load.RequiresLineOfSight = false
+	load.KeyboardKeyCode = Enum.KeyCode.R
+	load.UIOffset = Vector2.new(0, -90)
+	load:SetAttribute("Audience", "Crew") -- shown only to crew members with something in the bag
+	load.Parent = pile
+	load.Triggered:Connect(function(who)
+		if not usable(who) or not CrewService:SameCrew(who, owner) then
+			return
+		end
+		local moved, left = CargoService:LoadBag(who, owner)
+		if moved > 0 then
+			Net.Notify:FireClient(
+				who,
+				string.format("เทขึ้นรถของ %s %d ชิ้น", owner.DisplayName, moved)
+			)
+			Net.Notify:FireClient(
+				owner,
+				string.format(
+					"👥 %s เทของขึ้นรถคุณ %d ชิ้น",
+					who.DisplayName,
+					moved
+				)
+			)
+		elseif left > 0 then
+			Net.Notify:FireClient(who, "รถเต็มแล้ว! ไปขายของก่อน")
+		end
+	end)
+
+	local seats = passengerSeats(model)
+	if #seats == 0 then
+		return
+	end
+	local ride = Instance.new("ProximityPrompt")
+	ride.Name = "RidePrompt"
+	ride.ActionText = "นั่งไปด้วย"
+	ride.ObjectText = "รถของ " .. owner.DisplayName
+	ride.HoldDuration = 0
+	ride.MaxActivationDistance = PROMPT_RANGE
+	ride.RequiresLineOfSight = false
+	ride.KeyboardKeyCode = Enum.KeyCode.E
+	ride:SetAttribute("Audience", "Riders")
+	ride.Parent = seats[1]
+	ride.Triggered:Connect(function(who)
+		local character = who.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if not usable(who) or not mayRide(who, owner) or not humanoid then
+			return
+		end
+		if humanoid.Health <= 0 or humanoid.SeatPart then
+			return
+		end
+		for _, seat in seats do
+			if not seat.Occupant then
+				seat:Sit(humanoid)
+				return
+			end
+		end
+		Net.Notify:FireClient(who, "ที่นั่งเต็มแล้ว")
+	end)
+
+	for _, seat in seats do
+		local rider: Player? = nil
+		seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+			local occupant = seat.Occupant
+			local gone = rider
+			rider = if occupant then Players:GetPlayerFromCharacter(occupant.Parent) else nil
+			if occupant and (not rider or not mayRide(rider, owner)) then
+				VehicleService:Unseat(occupant)
+			end
+			local free = false
+			for _, other in seats do
+				free = free or other.Occupant == nil
+			end
+			Prompts.setShown(ride, free)
+
+			-- Sitting down joins the rider's body to the vehicle's: keep the physics with the
+			-- driver, and give riders theirs back when they get off.
+			task.defer(function()
+				if chassis:IsDescendantOf(Workspace) then
+					chassis:SetNetworkOwner(if VehicleService:IsDriving(owner) then owner else nil)
+				end
+				local body = if gone and gone.Character then gone.Character:FindFirstChildOfClass("Humanoid") else nil
+				local root = if gone then rootPart(gone) else nil
+				if gone and gone.Parent and root and body and not body.SeatPart then
+					root:SetNetworkOwner(gone)
+				end
+			end)
+		end)
+	end
+end
+
 -- Ground point under `position` (ignoring vehicles and characters), or the position itself.
 local function groundBelow(position: Vector3): Vector3
 	local params = RaycastParams.new()
@@ -278,6 +439,11 @@ local function spawnVehicle(player: Player, at: CFrame?): Model?
 		local seat = old:FindFirstChild("DriverSeat")
 		if seat and seat:IsA("VehicleSeat") and seat.Occupant then
 			seat.Occupant.Sit = false
+		end
+		for _, passengerSeat in passengerSeats(old) do
+			if passengerSeat.Occupant then
+				VehicleService:Unseat(passengerSeat.Occupant)
+			end
 		end
 		old:Destroy()
 	end
@@ -310,6 +476,7 @@ local function spawnVehicle(player: Player, at: CFrame?): Model?
 
 	vehicles[player] = model
 	addPrompts(player, model)
+	addFriendPrompts(player, model)
 	updatePile(player, data)
 	refreshPrompts(player)
 	for _, callback in spawnedCallbacks do
@@ -419,7 +586,17 @@ local function onSetSpecialPaint(player: Player, paintId: unknown)
 	PlayerStateService:Refresh(player)
 end
 
+local function onSetSeatsOpen(player: Player, open: unknown)
+	local now = os.clock()
+	if type(open) ~= "boolean" or now - (lastSeatsOpen[player] or 0) < PAINT_COOLDOWN then
+		return
+	end
+	lastSeatsOpen[player] = now
+	player:SetAttribute("SeatsOpen", open)
+end
+
 function VehicleService:Start()
+	Net.SetSeatsOpen.OnServerEvent:Connect(onSetSeatsOpen)
 	Net.SummonVehicle.OnServerEvent:Connect(onSummon)
 	Net.SetPaint.OnServerEvent:Connect(onSetPaint)
 	Net.SetSpecialPaint.OnServerEvent:Connect(onSetSpecialPaint)
@@ -437,6 +614,7 @@ function VehicleService:Start()
 		lastSummon[player] = nil
 		lastPlotSummon[player] = nil
 		lastPaint[player] = nil
+		lastSeatsOpen[player] = nil
 	end)
 end
 

@@ -9,6 +9,7 @@ export type Vehicle = {
 	capacity: number, -- items the vehicle can carry
 	maxSpeed: number, -- studs per second when driving forward
 	turnRate: number, -- radians per second at full steer
+	passengerSeats: number, -- seats for friends besides the driver
 	price: number,
 }
 export type Tool = { id: string, name: string, digTime: number, luck: number, price: number }
@@ -16,32 +17,67 @@ export type Bag = { id: string, name: string, capacity: number, price: number }
 
 -- Add new tiers at the end; ids are saved in player data, so never rename one.
 local vehicles: { Vehicle } = {
-	{ id = "saleng", name = "ซาเล้งถีบ", capacity = 15, maxSpeed = 18, turnRate = 2.4, price = 0 },
+	{
+		id = "saleng",
+		name = "ซาเล้งถีบ",
+		capacity = 15,
+		maxSpeed = 18,
+		turnRate = 2.4,
+		passengerSeats = 0,
+		price = 0,
+	},
 	{
 		id = "motorSaleng",
 		name = "ซาเล้งเครื่อง",
 		capacity = 35,
 		maxSpeed = 30,
 		turnRate = 2.2,
+		passengerSeats = 1,
 		price = 400,
 	},
-	{ id = "pickup", name = "กระบะ", capacity = 80, maxSpeed = 40, turnRate = 1.9, price = 4000 },
-	{ id = "sixWheeler", name = "หกล้อ", capacity = 200, maxSpeed = 45, turnRate = 1.5, price = 40000 },
+	{
+		id = "pickup",
+		name = "กระบะ",
+		capacity = 80,
+		maxSpeed = 40,
+		turnRate = 1.9,
+		passengerSeats = 2,
+		price = 4000,
+	},
+	{
+		id = "sixWheeler",
+		name = "หกล้อ",
+		capacity = 200,
+		maxSpeed = 45,
+		turnRate = 1.5,
+		passengerSeats = 2,
+		price = 40000,
+	},
 	{
 		id = "craneTruck",
 		name = "รถเฮี๊ยบ",
 		capacity = 320,
 		maxSpeed = 47,
 		turnRate = 1.4,
+		passengerSeats = 2,
 		price = 600000,
 	},
-	{ id = "tenWheeler", name = "สิบล้อ", capacity = 500, maxSpeed = 50, turnRate = 1.2, price = 3500000 },
+	{
+		id = "tenWheeler",
+		name = "สิบล้อ",
+		capacity = 500,
+		maxSpeed = 50,
+		turnRate = 1.2,
+		passengerSeats = 2,
+		price = 3500000,
+	},
 	{
 		id = "trailerTruck",
 		name = "รถพ่วง",
 		capacity = 800,
 		maxSpeed = 54,
 		turnRate = 1.1,
+		passengerSeats = 2,
 		price = 4200000,
 	},
 	{
@@ -50,6 +86,7 @@ local vehicles: { Vehicle } = {
 		capacity = 1200,
 		maxSpeed = 60,
 		turnRate = 1.2,
+		passengerSeats = 2,
 		price = 9500000,
 	},
 }

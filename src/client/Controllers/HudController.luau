@@ -330,10 +330,10 @@ function HudController:Init()
 	specialLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	specialLayout.Parent = specialHolder
 
-	-- Boost timers and today's hot prices, under the stats panel.
+	-- Today's hot prices, then the crew buttons (CrewController), then boost timers, under the stats.
 	local boostPanel = Instance.new("Frame")
 	boostPanel.Size = UDim2.fromOffset(230, 32)
-	boostPanel.Position = UDim2.fromOffset(12, 172)
+	boostPanel.Position = UDim2.fromOffset(12, 216)
 	boostPanel.Visible = false
 	boostPanel.Parent = gui
 	Theme.panel(boostPanel, Theme.redDeep)

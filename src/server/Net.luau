@@ -62,4 +62,10 @@ return {
 	EmpireOffline = event("EmpireOffline"),
 	EmpireBuilt = event("EmpireBuilt"),
 	EmpireEnding = event("EmpireEnding"),
+	-- Friends: client asks for a crew action ("create" | "invite" userId | "accept" crewId |
+	-- "decline" | "leave" | "kick" userId); server shows an invite (crewId, inviter's name);
+	-- client chooses who may ride their vehicle (true = anyone, false = crew and friends).
+	CrewAction = event("CrewAction"),
+	CrewInvite = event("CrewInvite"),
+	SetSeatsOpen = event("SetSeatsOpen"),
 }

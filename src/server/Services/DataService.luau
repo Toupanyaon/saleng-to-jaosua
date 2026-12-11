@@ -119,6 +119,26 @@ function DataService:GetProfile(player: Player): any
 	return profiles[player]
 end
 
+-- Leaves a message on a player's profile, wherever they are: they get it now, in another server,
+-- or the next time they join (see OnMessage). Waits for the save; returns whether it worked.
+function DataService:SendMessage(userId: number, message: { kind: string }): boolean
+	return store:MessageAsync(tostring(userId), message)
+end
+
+-- Handles messages of one kind sent to this player. The callback returns whether it dealt with
+-- the message; if not, the message stays on the profile for next time.
+function DataService:OnMessage(player: Player, kind: string, callback: (any) -> boolean)
+	local profile = profiles[player]
+	if not profile then
+		return
+	end
+	profile:MessageHandler(function(message: any, processed: () -> ())
+		if type(message) == "table" and message.kind == kind and callback(message) then
+			processed()
+		end
+	end)
+end
+
 -- Runs `callback` for every player whose data loads, including players already loaded.
 function DataService:OnLoaded(callback: (Player, PlayerData) -> ())
 	table.insert(loadedCallbacks, callback)

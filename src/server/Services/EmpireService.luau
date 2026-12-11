@@ -33,6 +33,7 @@ local PlayerStateService = require(script.Parent.PlayerStateService)
 local VehicleService = require(script.Parent.VehicleService)
 local EmpireBuilder = require(script.Parent.Parent.Empire.EmpireBuilder)
 local Net = require(script.Parent.Parent.Net)
+local Prompts = require(script.Parent.Parent.Prompts)
 
 local PLOT_TAG = "PlotSpot"
 local WORKER_TAG = "EmpireWorker"
@@ -130,10 +131,10 @@ local function refreshPrompts(player: Player, data: DataService.PlayerData)
 	local load = bay:FindFirstChild("LoadPrompt")
 	local store = bay:FindFirstChild("StorePrompt")
 	if load and load:IsA("ProximityPrompt") then
-		load.Enabled = next(data.Empire.Storage) ~= nil
+		Prompts.setShown(load, next(data.Empire.Storage) ~= nil)
 	end
 	if store and store:IsA("ProximityPrompt") then
-		store.Enabled = #data.Bag + #data.Cargo > 0
+		Prompts.setShown(store, #data.Bag + #data.Cargo > 0)
 	end
 end
 
@@ -644,14 +645,14 @@ local function sellYard(player: Player, data: DataService.PlayerData)
 		return
 	end
 	local earned = math.floor(base * BonusService:Compute(player, "cash"))
-	data.Cash += earned
+	local kept = CargoService:PaySale(player, earned)
 	fullNotified[player] = nil
 	Net.Notify:FireClient(
 		player,
 		string.format(
 			"💰 ขายที่ลาน %d ชิ้น ได้ ฿%s",
 			sold,
-			NumberFormat.short(earned)
+			NumberFormat.short(kept)
 		),
 		"Uncommon"
 	)

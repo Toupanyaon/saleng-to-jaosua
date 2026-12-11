@@ -16,6 +16,8 @@ export type Facts = {
 	victimCargoCount: number, -- items on the victim's vehicle
 	thiefFreeSpace: number, -- free slots in the thief's bag
 	victimDriving: boolean, -- the owner is sitting in the vehicle
+	vehicleGuarded: boolean, -- someone is riding in a passenger seat
+	sameCrew: boolean, -- thief and victim are in the same crew
 }
 
 local StealRules = {
@@ -31,6 +33,9 @@ function StealRules.check(f: Facts): (boolean, string?)
 	if f.sameUser then
 		return false, "ขโมยของตัวเองไม่ได้"
 	end
+	if f.sameCrew then
+		return false, "ขโมยของแก๊งเดียวกันไม่ได้"
+	end
 	if f.distance > StealRules.RANGE + 2 then -- +2 tolerates movement during the hold
 		return false, "อยู่ไกลเกินไป"
 	end
@@ -43,6 +48,9 @@ function StealRules.check(f: Facts): (boolean, string?)
 	end
 	if f.victimDriving then
 		return false, "เจ้าของนั่งอยู่บนรถ ขโมยไม่ได้"
+	end
+	if f.vehicleGuarded then
+		return false, "มีคนเฝ้ารถอยู่ ขโมยไม่ได้"
 	end
 	if f.thiefInSafeZone or f.victimInSafeZone then
 		return false, "ห้ามขโมยในโซนปลอดภัย"

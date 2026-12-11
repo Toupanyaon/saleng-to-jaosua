@@ -4,6 +4,7 @@
 -- Layout of every model:
 --   Chassis      the one physics body: collides, low friction, holds the drive constraints
 --   DriverSeat   VehicleSeat (CanTouch off: you get in with the prompt, not by bumping it)
+--   PassengerSeat  seats for friends (also prompt only)
 --   CargoPile    grows with how full the vehicle is (VehicleBuilder.setPile)
 --   everything else is decoration welded to the chassis (massless)
 --
@@ -14,11 +15,13 @@ export type Role = "paint" | "dark" | "metal" | "glass" | "light" | "gold"
 
 type PartSpec = { size: Vector3, pos: Vector3, role: Role, collide: boolean? }
 type WheelSpec = { x: number, z: number, radius: number, width: number }
+type PassengerSpec = { pos: Vector3, back: boolean? } -- back: sits facing backwards
 type Spec = {
 	chassis: Vector3,
 	parts: { PartSpec },
 	wheels: { WheelSpec },
 	seat: Vector3,
+	passengers: { PassengerSpec }?, -- as many as Config/Upgrades passengerSeats
 	bedCenter: Vector3, -- floor center of the cargo area
 	bedSize: Vector2, -- cargo area footprint (X, Z)
 	bedMaxHeight: number,
@@ -50,6 +53,11 @@ end
 
 local function W(x: number, z: number, radius: number, width: number): WheelSpec
 	return { x = x, z = z, radius = radius, width = width }
+end
+
+-- Two seats on top of the tailgate, facing backwards.
+local function tailgate(x: number, y: number, z: number): { PassengerSpec }
+	return { { pos = Vector3.new(-x, y, z), back = true }, { pos = Vector3.new(x, y, z), back = true } }
 end
 
 local SPECS: { [string]: Spec } = {
@@ -86,6 +94,7 @@ local SPECS: { [string]: Spec } = {
 		},
 		wheels = { W(-1.6, -2.4, 1.1, 0.5), W(-1.6, 2.4, 1.1, 0.5), W(3.1, 0, 0.9, 0.5) },
 		seat = Vector3.new(-1.6, 1.7, 0.8),
+		passengers = { { pos = Vector3.new(-1.6, 1.9, 2.3) } },
 		bedCenter = Vector3.new(1.35, 0.4, 0),
 		bedSize = Vector2.new(2.6, 4.4),
 		bedMaxHeight = 2.8,
@@ -108,6 +117,7 @@ local SPECS: { [string]: Spec } = {
 		},
 		wheels = { W(-3.1, -4.5, 1.3, 0.8), W(3.1, -4.5, 1.3, 0.8), W(-3.1, 4, 1.3, 0.8), W(3.1, 4, 1.3, 0.8) },
 		seat = Vector3.new(-1.3, 1.4, -2.2),
+		passengers = tailgate(1.4, 2.5, 6.3),
 		bedCenter = Vector3.new(0, 0.7, 3.3),
 		bedSize = Vector2.new(5, 5.6),
 		bedMaxHeight = 4,
@@ -137,6 +147,7 @@ local SPECS: { [string]: Spec } = {
 			W(3.5, 6.6, 1.5, 0.9),
 		},
 		seat = Vector3.new(-1.5, 1.6, -6.5),
+		passengers = tailgate(1.7, 4, 8.8),
 		bedCenter = Vector3.new(0, 0.8, 2.3),
 		bedSize = Vector2.new(6, 12.4),
 		bedMaxHeight = 5.5,
@@ -170,6 +181,7 @@ local SPECS: { [string]: Spec } = {
 			W(3.75, 7.8, 1.5, 0.9),
 		},
 		seat = Vector3.new(-1.6, 1.7, -8),
+		passengers = tailgate(1.8, 4, 10.2),
 		bedCenter = Vector3.new(0, 0.8, 3.6),
 		bedSize = Vector2.new(6.6, 13),
 		bedMaxHeight = 4,
@@ -212,6 +224,7 @@ local SPECS: { [string]: Spec } = {
 			W(4, 12.6, 1.6, 1),
 		},
 		seat = Vector3.new(-1.8, 2, -12.3),
+		passengers = tailgate(2, 5.3, 14.8),
 		bedCenter = Vector3.new(0, 0.9, 2.8),
 		bedSize = Vector2.new(7, 23.4),
 		bedMaxHeight = 6.5,
@@ -257,6 +270,7 @@ local SPECS: { [string]: Spec } = {
 			W(4.2, 12.2, 1.7, 1),
 		},
 		seat = Vector3.new(-1.9, 2.2, -12.8),
+		passengers = tailgate(2, 5.7, 15.4),
 		bedCenter = Vector3.new(0, 0.9, 3),
 		bedSize = Vector2.new(7.4, 24),
 		bedMaxHeight = 7,
@@ -291,6 +305,7 @@ local SPECS: { [string]: Spec } = {
 			W(4, 10.6, 1.6, 1),
 		},
 		seat = Vector3.new(-1.8, 1.9, -10.3),
+		passengers = tailgate(2, 4.5, 12.8),
 		bedCenter = Vector3.new(0, 0.9, 2.6),
 		bedSize = Vector2.new(7, 19.6),
 		bedMaxHeight = 6,
@@ -391,6 +406,22 @@ function VehicleBuilder.build(vehicleId: string, paint: Color3, pivot: CFrame, p
 	seat.TopSurface = Enum.SurfaceType.Smooth
 	seat.Parent = model
 	weldTo(chassis, seat)
+
+	for _, passenger in spec.passengers or {} do
+		local passengerSeat = Instance.new("Seat")
+		passengerSeat.Name = "PassengerSeat"
+		passengerSeat.Size = Vector3.new(1.6, 0.4, 1.4)
+		passengerSeat.CFrame = chassis.CFrame
+			* CFrame.new(passenger.pos)
+			* CFrame.Angles(0, if passenger.back then math.pi else 0, 0)
+		passengerSeat.Color = COLORS.dark
+		passengerSeat.Massless = true
+		passengerSeat.CanTouch = false -- like the driver's: the server decides who sits
+		passengerSeat.CanCollide = false
+		passengerSeat.TopSurface = Enum.SurfaceType.Smooth
+		passengerSeat.Parent = model
+		weldTo(chassis, passengerSeat)
+	end
 
 	-- Cargo pile: resized by setPile, so it uses a Weld whose C0 can move.
 	local pile = Instance.new("Part")

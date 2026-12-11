@@ -16,7 +16,9 @@ local StealRules = require(Shared.Steal.StealRules)
 local CargoService = require(script.Parent.CargoService)
 local DataService = require(script.Parent.DataService)
 local VehicleService = require(script.Parent.VehicleService)
+local CrewService = require(script.Parent.CrewService)
 local Net = require(script.Parent.Parent.Net)
+local Prompts = require(script.Parent.Parent.Prompts)
 
 local SAFE_ZONE_TAG = "SafeZone"
 local PROMPT_NAME = "StealPrompt"
@@ -72,6 +74,8 @@ local function onSteal(thief: Player, victim: Player)
 		victimCargoCount = #victimData.Cargo,
 		thiefFreeSpace = CargoService:BagFreeSpace(thief),
 		victimDriving = VehicleService:IsDriving(victim),
+		vehicleGuarded = VehicleService:HasPassenger(victim),
+		sameCrew = CrewService:SameCrew(thief, victim),
 	})
 	if not ok then
 		Net.Notify:FireClient(thief, reason)
@@ -116,7 +120,7 @@ local function attachPrompt(owner: Player, vehicle: Model)
 	prompt.MaxActivationDistance = StealRules.RANGE
 	prompt.RequiresLineOfSight = false
 	prompt.KeyboardKeyCode = Enum.KeyCode.F
-	prompt.Enabled = false
+	Prompts.setShown(prompt, false)
 	prompt:SetAttribute("Audience", "Others")
 	prompt.Parent = pile
 	prompt.Triggered:Connect(function(thief)
@@ -131,11 +135,13 @@ local function refreshPrompts()
 	for owner, prompt in prompts do
 		if prompt.Parent then
 			local data = DataService:Get(owner)
-			prompt.Enabled = data ~= nil
+			local shown = data ~= nil
 				and #data.Cargo > 0
 				and data.PlaySeconds >= StealRules.NEWBIE_SECONDS
 				and now >= (protectedUntil[owner] or 0)
 				and not VehicleService:IsDriving(owner)
+				and not VehicleService:HasPassenger(owner)
+			Prompts.setShown(prompt, shown)
 		else
 			prompts[owner] = nil
 		end

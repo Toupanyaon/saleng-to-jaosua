@@ -116,7 +116,7 @@ local function onSellItems(player: Player, shop: unknown, wanted: unknown)
 	end
 
 	local buyerId = buyerIdOf(shopPart)
-	local count, earned = CargoService:SellSelected(player, buyerId, clean, vehicleNear(player, shopPart))
+	local count, earned, kept = CargoService:SellSelected(player, buyerId, clean, vehicleNear(player, shopPart))
 	if buyerId == "repairShop" then
 		DailyService:Progress(player, "sellRepair", earned)
 	elseif buyerId == "antiqueShop" then
@@ -130,7 +130,12 @@ local function onSellItems(player: Player, shop: unknown, wanted: unknown)
 	else
 		Net.Notify:FireClient(
 			player,
-			string.format("ขาย %d ชิ้น ได้ ฿%s", count, NumberFormat.short(earned))
+			string.format(
+				"ขาย %d ชิ้น ได้ ฿%s%s",
+				count,
+				NumberFormat.short(kept),
+				if kept < earned then " (แบ่งแก๊งแล้ว)" else ""
+			)
 		)
 	end
 end

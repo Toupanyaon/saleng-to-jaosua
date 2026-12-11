@@ -168,7 +168,13 @@ local function sendBack(player: Player, root: BasePart, zone: Zones.Zone)
 		end
 	else
 		local character = player.Character
-		if character then
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid.SeatPart then
+			-- Riding in someone else's vehicle: only the rider goes back.
+			VehicleService:Unseat(humanoid)
+			task.wait()
+		end
+		if character and character.Parent then
 			character:PivotTo(target)
 		end
 	end
@@ -192,7 +198,7 @@ local function checkPlayers()
 			if ZoneLogic.canEnter(zone, data.UnlockedZones) then
 				lastSafe[player] = root.CFrame
 			elseif zone then
-				sendBack(player, root, zone)
+				task.spawn(sendBack, player, root, zone)
 			end
 		end
 	end

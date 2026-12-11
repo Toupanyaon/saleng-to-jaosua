@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Buyers = require(Shared.Config.Buyers)
 local CargoLogic = require(Shared.Cargo.CargoLogic)
+local CrewLogic = require(Shared.Social.CrewLogic)
 local Daily = require(Shared.Config.Daily)
 local DailyLogic = require(Shared.Daily.DailyLogic)
 local Items = require(Shared.Config.Items)
@@ -18,6 +19,7 @@ local NumberFormat = require(Shared.Economy.NumberFormat)
 local Upgrades = require(Shared.Config.Upgrades)
 
 local BonusService = require(script.Parent.BonusService)
+local CrewService = require(script.Parent.CrewService)
 local DataService = require(script.Parent.DataService)
 local PlayerStateService = require(script.Parent.PlayerStateService)
 local Clock = require(script.Parent.Parent.Clock)
@@ -80,17 +82,49 @@ function CargoService:MarkFound(player: Player, itemId: string)
 	)
 end
 
+-- Pays out a sale (cash after the seller's bonuses), split evenly with their crew.
+-- Returns what the seller keeps.
+function CargoService:PaySale(seller: Player, earned: number): number
+	local members = {}
+	for _, member in CrewService:MembersOf(seller) do
+		if DataService:Get(member) then
+			table.insert(members, member)
+		end
+	end
+	local each, kept = CrewLogic.split(earned, #members)
+	for _, member in members do
+		local data = DataService:Get(member) :: DataService.PlayerData
+		if member == seller then
+			data.Cash += kept
+		elseif each > 0 then
+			data.Cash += each
+			Net.Notify:FireClient(
+				member,
+				string.format(
+					"👥 ได้ส่วนแบ่ง ฿%s จาก %s",
+					NumberFormat.short(each),
+					seller.DisplayName
+				),
+				"Uncommon"
+			)
+		end
+		PlayerStateService:Refresh(member)
+	end
+	return kept
+end
+
 -- Sells the chosen amounts at this buyer's prices: from the bag first, then (if allowed) from
--- the vehicle. Counts are capped at what the player actually has. Returns (items sold, cash).
+-- the vehicle. Counts are capped at what the player actually has.
+-- Returns (items sold, cash earned, cash the seller kept after sharing with their crew).
 function CargoService:SellSelected(
 	player: Player,
 	buyerId: string,
 	wanted: { [string]: number },
 	includeVehicle: boolean
-): (number, number)
+): (number, number, number)
 	local data = DataService:Get(player)
 	if not data then
-		return 0, 0
+		return 0, 0, 0
 	end
 	local priceOf = priceAt(buyerId)
 	local soldBag, baseBag, soldFromBag = CargoLogic.sellSelected(data.Bag, wanted, priceOf)
@@ -100,9 +134,8 @@ function CargoService:SellSelected(
 			CargoLogic.sellSelected(data.Cargo, CargoLogic.subtract(wanted, soldFromBag), priceOf)
 	end
 	local earned = math.floor((baseBag + baseVehicle) * BonusService:Compute(player, "cash"))
-	data.Cash += earned
-	PlayerStateService:Refresh(player)
-	return soldBag + soldVehicle, earned
+	local kept = CargoService:PaySale(player, earned)
+	return soldBag + soldVehicle, earned, kept
 end
 
 -- A find from digging or stealing goes into the bag. Returns false if the bag is full.
@@ -120,14 +153,14 @@ function CargoService:AddToBag(player: Player, itemId: string): boolean
 	if #data.Bag >= capacity and BonusService:Owns(player, "autoSell") then
 		-- Auto-sell empties a full bag at the spawn shop's prices; refused rare goods stay.
 		local everything = CargoLogic.countById(data.Bag)
-		local count, earned = CargoService:SellSelected(player, Buyers.DEFAULT_ID, everything, false)
+		local count, _, kept = CargoService:SellSelected(player, Buyers.DEFAULT_ID, everything, false)
 		if count > 0 then
 			Net.Notify:FireClient(
 				player,
 				string.format(
 					"ขายอัตโนมัติ %d ชิ้น ได้ ฿%s",
 					count,
-					NumberFormat.short(earned)
+					NumberFormat.short(kept)
 				)
 			)
 		end
@@ -137,15 +170,20 @@ function CargoService:AddToBag(player: Player, itemId: string): boolean
 	return true
 end
 
--- Empties the bag onto the vehicle as far as it fits. Returns (moved, left in bag).
-function CargoService:LoadBag(player: Player): (number, number)
+-- Empties the bag onto a vehicle as far as it fits: the player's own, or a crew member's.
+-- Returns (moved, left in bag).
+function CargoService:LoadBag(player: Player, owner: Player?): (number, number)
 	local data = DataService:Get(player)
-	if not data then
+	local ownerData = DataService:Get(owner or player)
+	if not data or not ownerData then
 		return 0, 0
 	end
-	local moved = CargoLogic.transfer(data.Bag, data.Cargo, Upgrades.vehicle(data.Vehicle).capacity)
+	local moved = CargoLogic.transfer(data.Bag, ownerData.Cargo, Upgrades.vehicle(ownerData.Vehicle).capacity)
 	if moved > 0 then
 		PlayerStateService:Refresh(player)
+		if owner and owner ~= player then
+			PlayerStateService:Refresh(owner)
+		end
 	end
 	return moved, #data.Bag
 end
