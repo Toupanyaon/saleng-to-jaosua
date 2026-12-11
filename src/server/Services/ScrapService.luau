@@ -20,6 +20,7 @@ local BonusService = require(script.Parent.BonusService)
 local CargoService = require(script.Parent.CargoService)
 local DataService = require(script.Parent.DataService)
 local DailyService = require(script.Parent.DailyService)
+local EventService = require(script.Parent.EventService)
 local ZoneService = require(script.Parent.ZoneService)
 local Net = require(script.Parent.Parent.Net)
 
@@ -117,6 +118,29 @@ local function rollFind(player: Player, pile: Pile): (string, string?)
 	return entry.id, nil
 end
 
+-- One dig's normal find: into the bag, shown, counted for quests, announced if legendary.
+local function findNormal(player: Player, pile: Pile)
+	local foundId, safeContentId = rollFind(player, pile)
+	local grantId = safeContentId or foundId
+	if safeContentId then
+		CargoService:MarkFound(player, foundId) -- the safe itself never enters the cargo
+	end
+	CargoService:AddToBag(player, grantId)
+	Net.LootFound:FireClient(player, foundId, safeContentId, pile.part.Position)
+
+	local granted = Items.byId[grantId]
+	local rank = Items.RARITY_ORDER[granted.rarity]
+	if rank >= Items.RARITY_ORDER.Uncommon then
+		DailyService:Progress(player, "findGood", 1)
+	end
+	if rank >= Items.RARITY_ORDER.Rare then
+		DailyService:Progress(player, "findRare", 1)
+	end
+	if granted.rarity == "Legendary" then
+		Net.Notify:FireAllClients(string.format("📢 %s เจอ %s!", player.DisplayName, granted.name), "Legendary")
+	end
+end
+
 local function onDig(player: Player, pile: Pile)
 	local data = DataService:Get(player)
 	if not data or piles[pile.part] ~= pile then
@@ -149,29 +173,19 @@ local function onDig(player: Player, pile: Pile)
 	lastDig[player] = now
 	pile.charges -= 1
 
-	local foundId, safeContentId = rollFind(player, pile)
-	local grantId = safeContentId or foundId
-	if safeContentId then
-		CargoService:MarkFound(player, foundId) -- the safe itself never enters the cargo
-	end
-	CargoService:AddToBag(player, grantId)
-	Net.LootFound:FireClient(player, foundId, safeContentId, pile.part.Position)
-
-	local granted = Items.byId[grantId]
 	-- Daily quest progress (digs only; steals don't count).
 	DailyService:Progress(player, "dig", 1)
 	if pile.pileType == LootTables.EVENT_PILE_TYPE then
 		DailyService:Progress(player, "truckPile", 1)
 	end
-	local rank = Items.RARITY_ORDER[granted.rarity]
-	if rank >= Items.RARITY_ORDER.Uncommon then
-		DailyService:Progress(player, "findGood", 1)
-	end
-	if rank >= Items.RARITY_ORDER.Rare then
-		DailyService:Progress(player, "findRare", 1)
-	end
-	if granted.rarity == "Legendary" then
-		Net.Notify:FireAllClients(string.format("📢 %s เจอ %s!", player.DisplayName, granted.name), "Legendary")
+
+	-- A normal pile during an event can give an event item instead (never on the first dig ever).
+	local eventItemId = if pile.isEvent or data.TotalDigs == 0 then nil else EventService:TryFind(player, data)
+	if eventItemId then
+		data.TotalDigs += 1
+		Net.LootFound:FireClient(player, eventItemId, nil, pile.part.Position)
+	else
+		findNormal(player, pile)
 	end
 
 	if pile.charges > 0 then

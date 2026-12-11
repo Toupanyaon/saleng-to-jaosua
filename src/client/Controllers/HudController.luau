@@ -13,6 +13,7 @@ local Items = require(Shared:WaitForChild("Config"):WaitForChild("Items"))
 local NumberFormat = require(Shared:WaitForChild("Economy"):WaitForChild("NumberFormat"))
 local Upgrades = require(Shared:WaitForChild("Config"):WaitForChild("Upgrades"))
 local BottomBar = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("BottomBar"))
+local LeftColumn = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("LeftColumn"))
 local Theme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Theme"))
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -253,10 +254,9 @@ function HudController:Init()
 	gui.ResetOnSpawn = false
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	local stats = Instance.new("Frame")
-	stats.Size = UDim2.fromOffset(230, 112)
-	stats.Position = UDim2.fromOffset(12, 12)
-	stats.Parent = gui
+	-- The left column: money and load, today's hot prices, crew (CrewController), the running
+	-- event (EventController), then boosts.
+	local stats = LeftColumn.add(112, 1)
 	Theme.panel(stats)
 	local padding = Instance.new("UIPadding")
 	padding.PaddingLeft = UDim.new(0, 10)
@@ -348,21 +348,15 @@ function HudController:Init()
 	specialLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	specialLayout.Parent = specialHolder
 
-	-- Today's hot prices, then the crew buttons (CrewController), then boost timers, under the stats.
-	local boostPanel = Instance.new("Frame")
-	boostPanel.Size = UDim2.fromOffset(300, 32)
-	boostPanel.Position = UDim2.fromOffset(12, 216)
+	local boostPanel = LeftColumn.add(32, 5)
+	boostPanel.Size = UDim2.fromOffset(300, 32) -- up to four things: wider than the rest
 	boostPanel.Visible = false
-	boostPanel.Parent = gui
 	Theme.panel(boostPanel, Theme.redDeep)
 	boostLabel = Theme.label(
 		{ Size = UDim2.new(1, -16, 1, -6), Position = UDim2.fromOffset(8, 3), TextColor3 = Theme.goldLight },
 		boostPanel
 	)
-	local tickerPanel = Instance.new("Frame")
-	tickerPanel.Size = UDim2.fromOffset(230, 34)
-	tickerPanel.Position = UDim2.fromOffset(12, 132)
-	tickerPanel.Parent = gui
+	local tickerPanel = LeftColumn.add(34, 2)
 	Theme.panel(tickerPanel, Theme.redDeep)
 	tickerLabel = Theme.label(
 		{ Size = UDim2.new(1, -16, 1, -8), Position = UDim2.fromOffset(8, 4), TextColor3 = Theme.goldLight },

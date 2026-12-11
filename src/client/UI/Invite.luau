@@ -13,12 +13,17 @@ local player = Players.LocalPlayer
 
 local Invite = {}
 
--- Returns whether the window opened (some accounts, and Studio, can't send invites).
-function Invite.prompt(): boolean
+-- Whether this player can invite anyone (some accounts, and Studio, can't). May wait on Roblox.
+function Invite.available(): boolean
 	local ok, canSend = pcall(function()
 		return SocialService:CanSendGameInviteAsync(player)
 	end)
-	if not ok or not canSend then
+	return ok and canSend == true
+end
+
+-- Returns whether the window opened.
+function Invite.prompt(): boolean
+	if not Invite.available() then
 		return false
 	end
 	local options = Instance.new("ExperienceInviteOptions")

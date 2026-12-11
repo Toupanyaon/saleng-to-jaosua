@@ -17,6 +17,7 @@ local SetSeatsOpen = Remotes:WaitForChild("SetSeatsOpen") :: RemoteEvent
 
 local UI = script.Parent.Parent:WaitForChild("UI")
 local Invite = require(UI:WaitForChild("Invite"))
+local LeftColumn = require(UI:WaitForChild("LeftColumn"))
 local Theme = require(UI:WaitForChild("Theme"))
 local Window = require(UI:WaitForChild("Window"))
 
@@ -24,7 +25,6 @@ local HudController = require(script.Parent:WaitForChild("HudController"))
 
 local player = Players.LocalPlayer
 
-local CHIP_Y = 174
 local CHIP_HEIGHT = 34
 
 local CrewController = {}
@@ -236,10 +236,10 @@ local function showInvite(crewId: number, fromName: string)
 	end)
 end
 
-local function chip(gui: Instance, x: number, kind: Theme.ButtonKind): TextButton
-	local button = Theme.button("", kind, gui)
+local function chip(row_: Instance, x: number, kind: Theme.ButtonKind): TextButton
+	local button = Theme.button("", kind, row_)
 	button.Size = UDim2.fromOffset(112, CHIP_HEIGHT)
-	button.Position = UDim2.fromOffset(x, CHIP_Y)
+	button.Position = UDim2.fromOffset(x, 0)
 	Theme.goldBorder(button, 1.5)
 	return button
 end
@@ -250,8 +250,9 @@ function CrewController:Init()
 	gui.ResetOnSpawn = false
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	crewChip = chip(gui, 12, "red")
-	friendChip = chip(gui, 130, "red")
+	local chips = LeftColumn.add(CHIP_HEIGHT, 3)
+	crewChip = chip(chips, 0, "red")
+	friendChip = chip(chips, 118, "red")
 
 	window = Window.create(gui, "👥 แก๊งและเพื่อน")
 	mine = Window.sidePanel(window.body, UDim2.new(0.5, -6, 1, 0), UDim2.new())

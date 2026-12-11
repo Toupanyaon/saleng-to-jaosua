@@ -18,6 +18,7 @@ export type Options = {
 	selected: boolean?,
 	order: number?,
 	hidden: boolean?, -- not found yet: dark silhouette, "???" instead of the name
+	hiddenText: string?, -- instead of "???"
 }
 
 local ItemTile = {}
@@ -101,7 +102,7 @@ function ItemTile.create(item: Items.ItemDef, options: Options, parent: Instance
 		Theme.label({
 			Size = UDim2.fromScale(0.92, 0.2),
 			Position = UDim2.fromScale(0.04, 0.6),
-			Text = "???",
+			Text = options.hiddenText or "???",
 			TextColor3 = Theme.muted,
 			TextXAlignment = Enum.TextXAlignment.Center,
 		}, tile)

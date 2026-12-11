@@ -5,10 +5,14 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local CollectionLogic = require(Shared:WaitForChild("Collection"):WaitForChild("CollectionLogic"))
+local EventLogic = require(Shared:WaitForChild("Events"):WaitForChild("EventLogic"))
+local Events = require(Config:WaitForChild("Events"))
+local GameDay = require(Shared:WaitForChild("Time"):WaitForChild("GameDay"))
 local Items = require(Config:WaitForChild("Items"))
 local LootTables = require(Config:WaitForChild("LootTables"))
 local NumberFormat = require(Shared:WaitForChild("Economy"):WaitForChild("NumberFormat"))
@@ -23,7 +27,7 @@ local player = Players.LocalPlayer
 
 local RARITY_ORDER = { "Common", "Uncommon", "Rare", "Epic", "Legendary" }
 local FACTORY_SECTION = "factory"
-local PILE_ORDER = { "household", "market", "electronics", "truck" }
+local PILE_ORDER = { "household", "market", "electronics", "truck", "nightMarket", "templeDistrict" }
 
 local CollectionController = {}
 
@@ -32,8 +36,10 @@ local list: ScrollingFrame
 local detail: ScrollingFrame
 local selectedId: string? = nil
 
-local function foundSet(): { [string]: boolean }
-	local encoded = player:GetAttribute("FoundItems")
+local refresh: () -> ()
+
+local function foundSet(attribute: string): { [string]: boolean }
+	local encoded = player:GetAttribute(attribute)
 	return CollectionLogic.decode(if type(encoded) == "string" then encoded else "")
 end
 
@@ -60,8 +66,48 @@ local function sourcesOf(itemId: string): string
 	return if #names > 0 then table.concat(names, ", ") else "ยังไม่มีที่ให้หา"
 end
 
-local function showDetail(found: { [string]: boolean })
+-- "soon" | "on" | "over" for an event today.
+local function eventStatus(event: Events.EventDef): string
+	local day = Workspace:GetAttribute("GameDay")
+	if type(day) ~= "number" then
+		return "soon"
+	end
+	return (EventLogic.status(event, day, GameDay.fromDate))
+end
+
+local function showEventDetail(item: Events.EventItem, isFound: boolean)
+	local from, over = "", false
+	for _, event in Events.list do
+		if table.find(event.items, item) then
+			from, over = event.name, eventStatus(event) == "over"
+		end
+	end
+	local color = ItemTile.rarityColor(item.rarity)
+	if isFound then
+		ItemTile.icon(item, Window.iconLine(detail, 72), UDim2.fromScale(1, 1), UDim2.new())
+	end
+	local name = if isFound
+		then item.name
+		elseif over then "พลาดแล้ว"
+		else "ยังไม่เคยเจอ"
+	Window.line(detail, name, { color = if isFound then color else Theme.muted, size = 22 })
+	Window.line(detail, "ของอีเวนต์ " .. from, { color = Theme.gold, size = 17 })
+	if not over then
+		Window.line(
+			detail,
+			"คุ้ยกองขยะช่วงอีเวนต์ มีโอกาสเจอ เจอแล้วได้เงินทันที",
+			{ size = 16, bold = false }
+		)
+	end
+end
+
+local function showDetail(found: { [string]: boolean }, eventFound: { [string]: boolean })
 	Window.clearContent(detail)
+	local eventItem = selectedId and Events.itemById[selectedId]
+	if eventItem then
+		showEventDetail(eventItem, eventFound[eventItem.id] == true)
+		return
+	end
 	local item = selectedId and Items.byId[selectedId]
 	if not item then
 		Window.line(
@@ -106,13 +152,79 @@ local function showDetail(found: { [string]: boolean })
 		if isFound then "หาได้จาก" else "เบาะแส: หาได้จาก",
 		{ color = Theme.gold, size = 17 }
 	)
-	Window.line(detail, sourcesOf(item.id), { size = 16, bold = false })
+	Window.line(
+		detail,
+		if item.factory
+			then "โรงงานรีไซเคิลในอาณาจักร"
+			else sourcesOf(item.id),
+		{ size = 16, bold = false }
+	)
 end
-local function refresh()
+
+local function header(text: string, color: Color3, order: number)
+	Theme.label({
+		Size = UDim2.new(1, -8, 0, 30),
+		LayoutOrder = order,
+		Text = text,
+		TextColor3 = color,
+	}, list)
+end
+
+local function tileGrid(order: number): Frame
+	local gridFrame = Instance.new("Frame")
+	gridFrame.BackgroundTransparency = 1
+	gridFrame.Size = UDim2.new(1, -8, 0, 0)
+	gridFrame.AutomaticSize = Enum.AutomaticSize.Y
+	gridFrame.LayoutOrder = order
+	gridFrame.Parent = list
+	local layout = Instance.new("UIGridLayout")
+	layout.CellSize = UDim2.fromOffset(96, 112)
+	layout.CellPadding = UDim2.fromOffset(8, 8)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = gridFrame
+	return gridFrame
+end
+
+local function addTile(item: any, options: ItemTile.Options, gridFrame: Frame)
+	options.selected = item.id == selectedId
+	ItemTile.create(item, options, gridFrame).Activated:Connect(function()
+		selectedId = item.id
+		refresh()
+	end)
+end
+
+-- One page per event that has started, newest last. Nothing found in time shows as missed.
+local function addEvents(found: { [string]: boolean }, firstOrder: number)
+	for i, event in Events.list do
+		local status = eventStatus(event)
+		if status ~= "soon" then
+			local count = 0
+			for _, item in event.items do
+				count += if found[item.id] then 1 else 0
+			end
+			header(
+				string.format("%s อีเวนต์ %s  %d/%d", event.icon, event.name, count, #event.items),
+				Theme.gold,
+				firstOrder + i * 2 - 1
+			)
+			local gridFrame = tileGrid(firstOrder + i * 2)
+			for order, item in event.items do
+				addTile(item, {
+					hidden = not found[item.id],
+					hiddenText = if status == "over" then "พลาดแล้ว" else nil,
+					order = order,
+				}, gridFrame)
+			end
+		end
+	end
+end
+
+function refresh()
 	if not window.frame.Visible then
 		return
 	end
-	local found = foundSet()
+	local found = foundSet("FoundItems")
+	local eventFound = foundSet("EventItems")
 	-- Factory goods are made, not found: they get their own page and don't count toward the book.
 	local mainItems: { [string]: Items.ItemDef } = {}
 	local factoryItems: { [string]: Items.ItemDef } = {}
@@ -140,48 +252,26 @@ local function refresh()
 		local isFactory = section.rarity == FACTORY_SECTION
 		local rarity = section.rarity :: Items.Rarity
 		local color = if isFactory then Theme.gold else ItemTile.rarityColor(rarity)
-		Theme.label({
-			Name = "Header_" .. rarity,
-			Size = UDim2.new(1, -8, 0, 30),
-			LayoutOrder = sectionIndex * 2 - 1,
-			Text = string.format(
+		header(
+			string.format(
 				"%s  %d/%d",
 				if isFactory then "🏭 ของจากโรงงาน" else Items.RARITY_NAME[rarity],
 				section.found,
 				#section.ids
 			),
-			TextColor3 = color,
-		}, list)
-
-		local gridFrame = Instance.new("Frame")
-		gridFrame.Name = "Grid_" .. rarity
-		gridFrame.BackgroundTransparency = 1
-		gridFrame.Size = UDim2.new(1, -8, 0, 0)
-		gridFrame.AutomaticSize = Enum.AutomaticSize.Y
-		gridFrame.LayoutOrder = sectionIndex * 2
-		gridFrame.Parent = list
-		local layout = Instance.new("UIGridLayout")
-		layout.CellSize = UDim2.fromOffset(96, 112)
-		layout.CellPadding = UDim2.fromOffset(8, 8)
-		layout.SortOrder = Enum.SortOrder.LayoutOrder
-		layout.Parent = gridFrame
-
+			color,
+			sectionIndex * 2 - 1
+		)
+		local gridFrame = tileGrid(sectionIndex * 2)
 		for i, itemId in section.ids do
-			local tile = ItemTile.create(Items.byId[itemId], {
-				hidden = not found[itemId],
-				selected = itemId == selectedId,
-				order = i,
-			}, gridFrame)
-			tile.Activated:Connect(function()
-				selectedId = itemId
-				refresh()
-			end)
+			addTile(Items.byId[itemId], { hidden = not found[itemId], order = i }, gridFrame)
 		end
 	end
 
 	local percent = if total > 0 then math.floor(foundCount / total * 100) else 0
 	window.title.Text = string.format("📖 สมุดสะสม  %d/%d (%d%%)", foundCount, total, percent)
-	showDetail(found)
+	addEvents(eventFound, #sections * 2)
+	showDetail(found, eventFound)
 end
 
 function CollectionController.Open()
@@ -230,6 +320,7 @@ end
 
 function CollectionController:Start()
 	player:GetAttributeChangedSignal("FoundItems"):Connect(refresh)
+	player:GetAttributeChangedSignal("EventItems"):Connect(refresh)
 end
 
 return CollectionController

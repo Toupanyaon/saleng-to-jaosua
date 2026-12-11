@@ -21,6 +21,12 @@ local drive: LinearVelocity? = nil
 local upright: AlignOrientation? = nil
 local yaw = 0
 local speed = 0
+local frozenUntil = 0
+
+-- Ignores the driver for a while: the vehicle brakes to a stop and stays put.
+function VehicleController.Freeze(seconds: number)
+	frozenUntil = os.clock() + seconds
+end
 
 local function moveToward(value: number, target: number, step: number): number
 	if value < target then
@@ -69,8 +75,9 @@ local function step(dt: number)
 		return
 	end
 
-	local throttle = seat.ThrottleFloat
-	local steer = seat.SteerFloat
+	local frozen = os.clock() < frozenUntil
+	local throttle = if frozen then 0 else seat.ThrottleFloat
+	local steer = if frozen then 0 else seat.SteerFloat
 	local target = if throttle > 0
 		then throttle * maxSpeed
 		elseif throttle < 0 then throttle * maxSpeed * REVERSE_FACTOR

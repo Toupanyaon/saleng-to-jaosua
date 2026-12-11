@@ -19,6 +19,7 @@ local suites = {
 	"SocialLogicTest",
 	"TutorialTest",
 	"ShopTest",
+	"EventTest",
 	"BalanceTest",
 }
 
