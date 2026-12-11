@@ -1,9 +1,8 @@
 --!strict
--- Builds a throwaway test map when the place has no junk piles or shop yet, so the game is
--- playable straight after syncing with Rojo. Once real map parts carry the tags
--- (ScrapPile / ScrapShop / SafeZone / EventSpawn / ZoneVolume / ZoneGate), this does nothing.
+-- The real map is Workspace.Map (map/Map.rbxm, built by tools/map). When it is there, this only
+-- clears away what a new Studio place comes with. Without it, this builds a throwaway test map.
 --
--- Layout along +Z: community (spawn, z < 160) | wall + gate | night market (160..400) | wall + gate
+-- Test map layout along +Z: community (spawn, z < 160) | wall + gate | night market (160..400) | wall + gate
 -- | temple district (400..700). The walls span the whole baseplate, so the gates are the only way.
 
 local CollectionService = game:GetService("CollectionService")
@@ -37,7 +36,25 @@ local function part(props: { [string]: any }, parent: Instance): Part
 	return p
 end
 
+-- A new place's own Baseplate would flicker through the map's ground, and players could start at
+-- its spawn instead of the map's.
+local function clearTemplate(map: Instance)
+	local baseplate = Workspace:FindFirstChild("Baseplate")
+	if baseplate then
+		baseplate:Destroy()
+	end
+	for _, spawn in Workspace:GetDescendants() do
+		if spawn:IsA("SpawnLocation") and not spawn:IsDescendantOf(map) then
+			spawn:Destroy()
+		end
+	end
+end
+
 function DevMapService:Start()
+	local map = Workspace:FindFirstChild("Map")
+	if map then
+		clearTemplate(map)
+	end
 	if #CollectionService:GetTagged("ScrapPile") > 0 or #CollectionService:GetTagged("ScrapShop") > 0 then
 		return
 	end
