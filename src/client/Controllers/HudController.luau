@@ -43,6 +43,7 @@ local boostLabel: TextLabel
 local tickerLabel: TextLabel
 local specialHolder: Frame
 local tickerIndex = 0
+local buttons: { [string]: GuiObject } = {}
 
 local function attr(name: string, default: any): any
 	local value = player:GetAttribute(name)
@@ -58,6 +59,15 @@ local function colorFor(kind: string?): Color3
 		return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
 	end
 	return Theme.white
+end
+
+-- Buttons other controllers point at: "summon", "garage", "tool" (the tool's buy button).
+function HudController.Button(name: string): GuiObject?
+	return buttons[name]
+end
+
+function HudController.GarageOpen(): boolean
+	return garage.Visible
 end
 
 function HudController.Toast(text: string, kind: string?)
@@ -352,10 +362,13 @@ function HudController:Init()
 	)
 
 	local garageButton = bottomButton("⬆️ อัปเกรด", 12, 140, gui)
+	buttons.garage = garageButton
+	buttons.tool = rows.Tool.button
 	garageButton.Activated:Connect(function()
 		garage.Visible = not garage.Visible
 	end)
 	local summonButton = bottomButton("🛻 เรียกรถ", 478, 140, gui)
+	buttons.summon = summonButton
 	summonButton.Activated:Connect(function()
 		SummonVehicle:FireServer()
 	end)

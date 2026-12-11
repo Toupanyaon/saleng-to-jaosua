@@ -169,7 +169,7 @@ return {
 
 	FIRST_DIG_ITEM = "copperWire", -- a player's first dig ever
 	PITY_LIMIT = 150, -- digs without a luckScaled drop before one is guaranteed
-	EARLY_PITY_LIMIT = 40, -- same, until the player has found their first Rare+
+	EARLY_PITY_LIMIT = 25, -- same, until the player has found their first Rare+
 
 	EVENT_PILE_TYPE = "truck",
 	EVENT_INTERVAL = 600, -- seconds between garbage-truck events

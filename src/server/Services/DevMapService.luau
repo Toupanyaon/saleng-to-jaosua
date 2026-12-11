@@ -61,26 +61,28 @@ function DevMapService:Start()
 		local spawn = Instance.new("SpawnLocation")
 		spawn.Anchored = true
 		spawn.Size = Vector3.new(8, 1, 8)
-		spawn.Position = Vector3.new(0, 0.5, 0)
+		spawn.Position = Vector3.new(0, 0.5, 8) -- facing the scrap shop, piles and plots (-Z)
 		spawn.Duration = 0 -- no force field: the safe zone already protects new spawns
 		spawn.Parent = folder
 	end
 
 	-- One shop per buyer, farther from spawn the rarer the goods it takes (see Config/Buyers).
+	-- The last vector is the way its front (the price board) faces.
+	local north, south = Vector3.zAxis, -Vector3.zAxis
 	local shops: { { string | Vector3 | Color3 } } = {
-		{ "scrapShop", Vector3.new(0, 3.5, -30), Color3.fromRGB(60, 160, 90) },
-		{ "repairShop", Vector3.new(110, 3.5, 30), Color3.fromRGB(60, 120, 200) },
-		{ "factoryBuyer", Vector3.new(-230, 3.5, -200), Color3.fromRGB(110, 110, 120) },
-		{ "antiqueShop", Vector3.new(-160, 3.5, 330), Color3.fromRGB(150, 90, 50) },
-		{ "goldShop", Vector3.new(200, 3.5, 360), Color3.fromRGB(230, 180, 40) },
-		{ "brassShop", Vector3.new(150, 3.5, 620), Color3.fromRGB(190, 140, 60) },
+		{ "scrapShop", Vector3.new(0, 3.5, -30), Color3.fromRGB(60, 160, 90), north },
+		{ "repairShop", Vector3.new(110, 3.5, 30), Color3.fromRGB(60, 120, 200), -Vector3.xAxis },
+		{ "factoryBuyer", Vector3.new(-230, 3.5, -200), Color3.fromRGB(110, 110, 120), Vector3.xAxis },
+		{ "antiqueShop", Vector3.new(-160, 3.5, 330), Color3.fromRGB(150, 90, 50), south },
+		{ "goldShop", Vector3.new(200, 3.5, 360), Color3.fromRGB(230, 180, 40), south },
+		{ "brassShop", Vector3.new(150, 3.5, 620), Color3.fromRGB(190, 140, 60), south },
 	}
 	for _, entry in shops do
 		local buyerId = entry[1] :: string
 		local shop = part({
 			Name = "Shop_" .. buyerId,
 			Size = Vector3.new(14, 7, 8),
-			Position = entry[2] :: Vector3,
+			CFrame = CFrame.lookAlong(entry[2] :: Vector3, entry[4] :: Vector3),
 			Color = entry[3] :: Color3,
 		}, folder)
 		shop:SetAttribute("BuyerId", buyerId)
@@ -99,8 +101,9 @@ function DevMapService:Start()
 	CollectionService:AddTag(safeZone, "SafeZone")
 
 	local layout: { { string | Vector3 } } = {
-		{ "household", Vector3.new(-40, 1.5, 20) },
-		{ "household", Vector3.new(40, 1.5, 20) },
+		-- Seen from the spawn, just outside the safe zone.
+		{ "household", Vector3.new(-32, 1.5, -20) },
+		{ "household", Vector3.new(32, 1.5, -20) },
 		{ "electronics", Vector3.new(-20, 1.5, 100) },
 		{ "electronics", Vector3.new(20, 1.5, 100) },
 		{ "market", Vector3.new(-60, 1.5, 220) },

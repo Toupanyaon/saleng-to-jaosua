@@ -28,6 +28,7 @@ local CargoService = require(script.Parent.CargoService)
 local DataService = require(script.Parent.DataService)
 local PlayerStateService = require(script.Parent.PlayerStateService)
 local VehicleService = require(script.Parent.VehicleService)
+local Analytics = require(script.Parent.Parent.Analytics)
 local Clock = require(script.Parent.Parent.Clock)
 local Net = require(script.Parent.Parent.Net)
 
@@ -125,7 +126,7 @@ local function ensureQuests(player: Player, data: DataService.PlayerData, today:
 end
 
 local function maybeOfferStreak(player: Player, data: DataService.PlayerData, today: number)
-	if Tutorial.ENABLED and data.TutorialStep < Tutorial.DONE_STEP then
+	if data.TutorialStep < Tutorial.DONE_STEP then
 		return -- the streak window waits until the tutorial is done or skipped
 	end
 	local canClaim = DailyLogic.streakStatus(data.StreakCount, data.StreakClaimedDay, today, #Daily.REWARDS)
@@ -145,6 +146,14 @@ local function onDayStart(player: Player, popup: boolean)
 	publish(player)
 	if popup then
 		maybeOfferStreak(player, data, today)
+	end
+end
+
+-- The streak window, if there is a reward to claim (after the tutorial).
+function DailyService:OfferStreak(player: Player)
+	local data = DataService:Get(player)
+	if data then
+		maybeOfferStreak(player, data, Clock.today())
 	end
 end
 
@@ -216,7 +225,9 @@ local function onClaimDaily(player: Player)
 	end
 	data.StreakCount = streakDay
 	data.StreakClaimedDay = today
+	local cashBefore = data.Cash
 	local message = grantDailyReward(data, streakDay)
+	Analytics.earned(player, data.Cash - cashBefore, data.Cash, "TimedReward", "streak")
 	PlayerStateService:Refresh(player)
 	publish(player)
 	Net.Notify:FireClient(
@@ -241,6 +252,7 @@ local function onClaimQuest(player: Player, index: unknown)
 	end
 	entry.claimed = true
 	local reward = questReward(data)
+	local cashBefore = data.Cash
 	data.Cash += reward
 	local message = "รับรางวัลเควส ฿" .. NumberFormat.short(reward)
 
@@ -253,6 +265,7 @@ local function onClaimQuest(player: Player, index: unknown)
 		data.Cash += reward
 		message ..= " + โบนัสครบ 3 เควส ฿" .. NumberFormat.short(reward)
 	end
+	Analytics.earned(player, data.Cash - cashBefore, data.Cash, "TimedReward", "quest")
 	PlayerStateService:Refresh(player)
 	publish(player)
 	Net.Notify:FireClient(player, message, "Rare")

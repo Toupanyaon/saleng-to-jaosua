@@ -23,6 +23,7 @@ local PlayerStateService = require(script.Parent.PlayerStateService)
 local DailyService = require(script.Parent.DailyService)
 local VehicleService = require(script.Parent.VehicleService)
 local ZoneService = require(script.Parent.ZoneService)
+local Analytics = require(script.Parent.Parent.Analytics)
 local Clock = require(script.Parent.Parent.Clock)
 local Net = require(script.Parent.Parent.Net)
 
@@ -302,6 +303,7 @@ local function onBuyUpgrade(player: Player, kind: unknown)
 	end
 
 	data.Cash -= nextTier.price
+	Analytics.spent(player, nextTier.price, data.Cash, nextTier.id)
 	if kind == "Vehicle" then
 		data.Vehicle = nextTier.id
 	elseif kind == "Tool" then

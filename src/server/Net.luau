@@ -68,4 +68,6 @@ return {
 	CrewAction = event("CrewAction"),
 	CrewInvite = event("CrewInvite"),
 	SetSeatsOpen = event("SetSeatsOpen"),
+	-- Tutorial: client -> server (), skip it for good.
+	SkipTutorial = event("SkipTutorial"),
 }

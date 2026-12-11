@@ -22,8 +22,10 @@ local BonusService = require(script.Parent.BonusService)
 local CrewService = require(script.Parent.CrewService)
 local DataService = require(script.Parent.DataService)
 local PlayerStateService = require(script.Parent.PlayerStateService)
+local Analytics = require(script.Parent.Parent.Analytics)
 local Clock = require(script.Parent.Parent.Clock)
 local Net = require(script.Parent.Parent.Net)
+local PlayerEvents = require(script.Parent.Parent.PlayerEvents)
 
 local rng = Random.new()
 local function rand(): number
@@ -96,8 +98,10 @@ function CargoService:PaySale(seller: Player, earned: number): number
 		local data = DataService:Get(member) :: DataService.PlayerData
 		if member == seller then
 			data.Cash += kept
+			Analytics.earned(member, kept, data.Cash, "Gameplay", "sale")
 		elseif each > 0 then
 			data.Cash += each
+			Analytics.earned(member, each, data.Cash, "Gameplay", "crewShare")
 			Net.Notify:FireClient(
 				member,
 				string.format(
@@ -135,6 +139,9 @@ function CargoService:SellSelected(
 	end
 	local earned = math.floor((baseBag + baseVehicle) * BonusService:Compute(player, "cash"))
 	local kept = CargoService:PaySale(player, earned)
+	if soldBag + soldVehicle > 0 then
+		PlayerEvents.fire("sell", player)
+	end
 	return soldBag + soldVehicle, earned, kept
 end
 
@@ -180,6 +187,7 @@ function CargoService:LoadBag(player: Player, owner: Player?): (number, number)
 	end
 	local moved = CargoLogic.transfer(data.Bag, ownerData.Cargo, Upgrades.vehicle(ownerData.Vehicle).capacity)
 	if moved > 0 then
+		PlayerEvents.fire("load", player)
 		PlayerStateService:Refresh(player)
 		if owner and owner ~= player then
 			PlayerStateService:Refresh(owner)

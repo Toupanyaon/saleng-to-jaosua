@@ -15,6 +15,7 @@ local Social = require(Shared.Config.Social)
 local SocialLogic = require(Shared.Social.SocialLogic)
 local Upgrades = require(Shared.Config.Upgrades)
 
+local Analytics = require(script.Parent.Parent.Analytics)
 local Clock = require(script.Parent.Parent.Clock)
 local DataService = require(script.Parent.DataService)
 local Net = require(script.Parent.Parent.Net)
@@ -28,6 +29,7 @@ local ReferralService = {}
 local function grant(player: Player, data: DataService.PlayerData, cash: number, times: number, reason: string)
 	data.Potions.luck += Social.REFERRAL_POTION_SECONDS * times
 	data.Cash += cash
+	Analytics.earned(player, cash, data.Cash, "Gameplay", "referral")
 	PlayerStateService:Refresh(player)
 	Net.Notify:FireClient(
 		player,

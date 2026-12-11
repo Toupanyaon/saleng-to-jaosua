@@ -31,6 +31,7 @@ local CargoService = require(script.Parent.CargoService)
 local DataService = require(script.Parent.DataService)
 local PlayerStateService = require(script.Parent.PlayerStateService)
 local VehicleService = require(script.Parent.VehicleService)
+local Analytics = require(script.Parent.Parent.Analytics)
 local EmpireBuilder = require(script.Parent.Parent.Empire.EmpireBuilder)
 local Net = require(script.Parent.Parent.Net)
 local Prompts = require(script.Parent.Parent.Prompts)
@@ -544,7 +545,7 @@ local function playEnding(player: Player, data: DataService.PlayerData)
 	refreshTitle(player)
 end
 
-local function pay(data: DataService.PlayerData, player: Player, price: number): boolean
+local function pay(data: DataService.PlayerData, player: Player, price: number, sku: string): boolean
 	if data.Cash < price then
 		Net.Notify:FireClient(
 			player,
@@ -553,6 +554,7 @@ local function pay(data: DataService.PlayerData, player: Player, price: number):
 		return false
 	end
 	data.Cash -= price
+	Analytics.spent(player, price, data.Cash, sku)
 	return true
 end
 
@@ -572,10 +574,11 @@ local function upgrade(player: Player, data: DataService.PlayerData)
 		)
 		return
 	end
-	if not pay(data, player, nextLevel.cost) then
+	if not pay(data, player, nextLevel.cost, "empire:" .. nextLevel.level) then
 		return
 	end
 	data.Empire.Level = nextLevel.level
+	Analytics.progress(player, "empire", nextLevel.level, nextLevel.name)
 	fullNotified[player] = nil
 	refresh(player)
 
@@ -617,7 +620,7 @@ local function hire(player: Player, data: DataService.PlayerData)
 		)
 		return
 	end
-	if not pay(data, player, Empire.workerPrice(data.Empire.Workers + 1)) then
+	if not pay(data, player, Empire.workerPrice(data.Empire.Workers + 1), "worker") then
 		return
 	end
 	data.Empire.Workers += 1

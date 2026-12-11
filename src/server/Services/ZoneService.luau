@@ -19,6 +19,7 @@ local Zones = require(Shared.Config.Zones)
 local DataService = require(script.Parent.DataService)
 local PlayerStateService = require(script.Parent.PlayerStateService)
 local VehicleService = require(script.Parent.VehicleService)
+local Analytics = require(script.Parent.Parent.Analytics)
 local Net = require(script.Parent.Parent.Net)
 
 local VOLUME_TAG = "ZoneVolume"
@@ -113,6 +114,8 @@ local function onUnlockZone(player: Player, zoneId: unknown)
 	end
 	data.Cash -= zone.cost
 	data.UnlockedZones[zone.id] = true
+	Analytics.spent(player, zone.cost, data.Cash, "zone:" .. zone.id)
+	Analytics.progress(player, "zones", table.find(Zones.order, zone.id) or 0, zone.id)
 	PlayerStateService:Refresh(player)
 	Net.ZoneUnlocked:FireClient(player, zone.id)
 	Net.Notify:FireAllClients(
