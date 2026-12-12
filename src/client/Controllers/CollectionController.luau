@@ -1,7 +1,9 @@
 --!strict
--- The collection book ("สมุดสะสม"): every item in the game, grouped by rarity from common to
--- legendary. Found items show their picture; missing ones are a "?" silhouette. Tapping an item
--- shows where it can be found. Reads the FoundItems attribute. Display only, no rewards (yet).
+-- The collection book ("สมุดสะสม"): every item in the game, grouped into sets by zone (R4,
+-- Config/CollectionSets), then one set per event. Each set's header shows progress and its reward;
+-- finishing one is rewarded by the server (CollectionSetService). Found items show their picture;
+-- missing ones are a "?" silhouette. Tapping an item shows where it can be found.
+-- Reads the FoundItems, EventItems and SetsDone attributes.
 -- A second page lists lifetime achievements (AchievementState attribute from AchievementService).
 
 local HttpService = game:GetService("HttpService")
@@ -12,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Achievements = require(Config:WaitForChild("Achievements"))
+local CollectionSets = require(Config:WaitForChild("CollectionSets"))
 local CollectionLogic = require(Shared:WaitForChild("Collection"):WaitForChild("CollectionLogic"))
 local Cosmetics = require(Config:WaitForChild("Cosmetics"))
 local EventLogic = require(Shared:WaitForChild("Events"):WaitForChild("EventLogic"))
@@ -20,6 +23,7 @@ local GameDay = require(Shared:WaitForChild("Time"):WaitForChild("GameDay"))
 local Items = require(Config:WaitForChild("Items"))
 local LootTables = require(Config:WaitForChild("LootTables"))
 local NumberFormat = require(Shared:WaitForChild("Economy"):WaitForChild("NumberFormat"))
+local SetLogic = require(Shared:WaitForChild("Collection"):WaitForChild("SetLogic"))
 
 local UI = script.Parent.Parent:WaitForChild("UI")
 local BottomBar = require(UI:WaitForChild("BottomBar"))
@@ -30,7 +34,12 @@ local Window = require(UI:WaitForChild("Window"))
 local player = Players.LocalPlayer
 
 local RARITY_ORDER = { "Common", "Uncommon", "Rare", "Epic", "Legendary" }
-local FACTORY_SECTION = "factory"
+local RARITY_RANK: { [string]: number } = {}
+for i, rarity in RARITY_ORDER do
+	RARITY_RANK[rarity] = i
+end
+local BONUS_PERCENT = math.floor(CollectionSets.BONUS * 100 + 0.5)
+local SETS = SetLogic.all(CollectionSets, Events.list)
 local PILE_ORDER = { "household", "market", "electronics", "truck", "nightMarket", "templeDistrict" }
 
 local CollectionController = {}
@@ -199,30 +208,76 @@ local function addTile(item: any, options: ItemTile.Options, gridFrame: Frame)
 	end)
 end
 
--- One page per event that has started, newest last. Nothing found in time shows as missed.
-local function addEvents(found: { [string]: boolean }, firstOrder: number)
-	for i, event in Events.list do
-		local status = eventStatus(event)
-		if status ~= "soon" then
-			local count = 0
-			for _, item in event.items do
-				count += if found[item.id] then 1 else 0
-			end
-			header(
-				string.format("%s อีเวนต์ %s  %d/%d", event.icon, event.name, count, #event.items),
-				Theme.gold,
-				firstOrder + i * 2 - 1
-			)
-			local gridFrame = tileGrid(firstOrder + i * 2)
-			for order, item in event.items do
-				addTile(item, {
-					hidden = not found[item.id],
-					hiddenText = if status == "over" then "พลาดแล้ว" else nil,
-					order = order,
-				}, gridFrame)
-			end
+-- The event a set came from (event sets only).
+local function eventOfSet(set: SetLogic.SetDef): Events.EventDef?
+	for _, event in Events.list do
+		if "event:" .. event.id == set.id then
+			return event
 		end
 	end
+	return nil
+end
+
+-- One set: a header with progress, a line with its reward (or what it gives now), then its tiles.
+-- Zone sets are sorted common to legendary. Returns false if the set is hidden (an event not yet on).
+local function addSet(set: SetLogic.SetDef, found: { [string]: boolean }, isDone: boolean, order: number): boolean
+	local status = "on"
+	if set.event then
+		local event = eventOfSet(set)
+		status = if event then eventStatus(event) else "soon"
+		if status == "soon" then
+			return false
+		end
+	end
+	local got, total = SetLogic.progress(set, found)
+	header(
+		string.format("%s ชุด%s  %d/%d%s", set.icon, set.name, got, total, if isDone then "  ✅" else ""),
+		if isDone then Theme.gold else Theme.goldLight,
+		order
+	)
+	local title = Cosmetics.byId[set.title]
+	local titleText = if title then title.icon .. " " .. title.name else ""
+	local reward = if set.event
+		then "ครบชุด: ฉายา " .. titleText
+		else string.format(
+			"ครบชุด: ของชุดนี้ขาย +%d%% ตลอดไป · ฉายา %s",
+			BONUS_PERCENT,
+			titleText
+		)
+	Theme.label({
+		Size = UDim2.new(1, -8, 0, 22),
+		LayoutOrder = order + 1,
+		Text = if isDone
+			then "✅ ได้แล้ว · " .. string.sub(reward, #"ครบชุด: " + 1)
+			else "🎁 " .. reward,
+		TextColor3 = if isDone then Theme.gold else Theme.muted,
+		TextScaled = false,
+		TextSize = 15,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, list)
+	local gridFrame = tileGrid(order + 2)
+	local ids = table.clone(set.items)
+	local function itemOf(id: string): any
+		return if set.event then Events.itemById[id] else Items.byId[id]
+	end
+	table.sort(ids, function(x, y)
+		local a, b = itemOf(x), itemOf(y)
+		if RARITY_RANK[a.rarity] ~= RARITY_RANK[b.rarity] then
+			return RARITY_RANK[a.rarity] < RARITY_RANK[b.rarity]
+		end
+		if a.value ~= b.value then
+			return a.value < b.value
+		end
+		return x < y
+	end)
+	for i, id in ids do
+		addTile(itemOf(id), {
+			hidden = not found[id],
+			hiddenText = if status == "over" and not found[id] then "พลาดแล้ว" else nil,
+			order = i,
+		}, gridFrame)
+	end
+	return true
 end
 
 local function clearList()
@@ -345,48 +400,35 @@ function refresh()
 	end
 	local found = foundSet("FoundItems")
 	local eventFound = foundSet("EventItems")
-	-- Factory goods are made, not found: they get their own page and don't count toward the book.
-	local mainItems: { [string]: Items.ItemDef } = {}
-	local factoryItems: { [string]: Items.ItemDef } = {}
-	for itemId, item in Items.byId do
-		if item.factory then
-			factoryItems[itemId] = item
-		else
-			mainItems[itemId] = item
-		end
-	end
-	local sections, foundCount, total = CollectionLogic.sections(mainItems, RARITY_ORDER, found)
-	local factorySections = CollectionLogic.sections(factoryItems, RARITY_ORDER, found)
-	for _, section in factorySections do
-		section.rarity = FACTORY_SECTION
-		table.insert(sections, section)
-	end
+	local done = foundSet("SetsDone")
 
 	clearList()
-
-	for sectionIndex, section in sections do
-		local isFactory = section.rarity == FACTORY_SECTION
-		local rarity = section.rarity :: Items.Rarity
-		local color = if isFactory then Theme.gold else ItemTile.rarityColor(rarity)
-		header(
-			string.format(
-				"%s  %d/%d",
-				if isFactory then "🏭 ของจากโรงงาน" else Items.RARITY_NAME[rarity],
-				section.found,
-				#section.ids
-			),
-			color,
-			sectionIndex * 2 - 1
-		)
-		local gridFrame = tileGrid(sectionIndex * 2)
-		for i, itemId in section.ids do
-			addTile(Items.byId[itemId], { hidden = not found[itemId], order = i }, gridFrame)
+	-- Book total: everything you can find (factory goods are made, not found, so they don't count).
+	local foundCount, total = 0, 0
+	for itemId, item in Items.byId do
+		if not item.factory then
+			total += 1
+			foundCount += if found[itemId] then 1 else 0
+		end
+	end
+	local doneCount, shown = 0, 0
+	for i, set in SETS do
+		local isDone = done[set.id] == true
+		if addSet(set, if set.event then eventFound else found, isDone, i * 3) then
+			shown += 1
+			doneCount += if isDone then 1 else 0
 		end
 	end
 
 	local percent = if total > 0 then math.floor(foundCount / total * 100) else 0
-	window.title.Text = string.format("📖 สมุดสะสม  %d/%d (%d%%)", foundCount, total, percent)
-	addEvents(eventFound, #sections * 2)
+	window.title.Text = string.format(
+		"📖 สมุดสะสม  %d/%d (%d%%) · ครบ %d/%d ชุด",
+		foundCount,
+		total,
+		percent,
+		doneCount,
+		shown
+	)
 	showDetail(found, eventFound)
 end
 
@@ -445,6 +487,7 @@ end
 function CollectionController:Start()
 	player:GetAttributeChangedSignal("FoundItems"):Connect(refresh)
 	player:GetAttributeChangedSignal("EventItems"):Connect(refresh)
+	player:GetAttributeChangedSignal("SetsDone"):Connect(refresh)
 	player:GetAttributeChangedSignal("AchievementState"):Connect(function()
 		if page == "achievements" then
 			refresh()

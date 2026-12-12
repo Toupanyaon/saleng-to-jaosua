@@ -10,7 +10,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Buyers = require(Shared.Config.Buyers)
+local CollectionSets = require(Shared.Config.CollectionSets)
 local CargoLogic = require(Shared.Cargo.CargoLogic)
+local SetLogic = require(Shared.Collection.SetLogic)
 local CrewLogic = require(Shared.Social.CrewLogic)
 local Daily = require(Shared.Config.Daily)
 local DailyLogic = require(Shared.Daily.DailyLogic)
@@ -19,6 +21,7 @@ local NumberFormat = require(Shared.Economy.NumberFormat)
 local Upgrades = require(Shared.Config.Upgrades)
 
 local BonusService = require(script.Parent.BonusService)
+local CollectionSetService = require(script.Parent.CollectionSetService)
 local CrewService = require(script.Parent.CrewService)
 local DataService = require(script.Parent.DataService)
 local PlayerStateService = require(script.Parent.PlayerStateService)
@@ -92,6 +95,7 @@ function CargoService:MarkFound(player: Player, itemId: string)
 	data.Index[itemId] = true
 	-- Some callers (paid safes, empire machines) change nothing else, so publish the book here.
 	PlayerStateService:Refresh(player)
+	task.defer(CollectionSetService.Check, CollectionSetService, player) -- after the "new item" toast
 	Net.Notify:FireClient(
 		player,
 		string.format(
@@ -100,6 +104,26 @@ function CargoService:MarkFound(player: Player, itemId: string)
 		),
 		item.rarity
 	)
+end
+
+-- The cash multiplier for selling one item: the player's bonuses, plus +10% (a "set:<id>" Source)
+-- when the item's collection-book set is done. Returns a lookup for one sale.
+function CargoService:SaleMultiplier(player: Player): (string) -> number
+	local data = DataService:Get(player)
+	local done = if data then data.CollectionSets else {}
+	local plain = BonusService:Compute(player, "cash")
+	local bySet: { [string]: number } = {}
+	return function(itemId: string): number
+		local setId = CollectionSetService:SetOf(itemId)
+		if not setId or not done[setId] then
+			return plain
+		end
+		if not bySet[setId] then
+			local extra = SetLogic.saleSources(itemId, { [itemId] = setId }, done, CollectionSets.BONUS)
+			bySet[setId] = BonusService:ComputeWith(player, "cash", extra)
+		end
+		return bySet[setId]
+	end
 end
 
 -- Pays out a sale (cash after the seller's bonuses), split evenly with their crew.
@@ -152,14 +176,20 @@ function CargoService:SellSelected(
 	if not data then
 		return 0, 0, 0
 	end
-	local priceOf = priceAt(buyerId)
-	local soldBag, baseBag, soldFromBag = CargoLogic.sellSelected(data.Bag, wanted, priceOf)
-	local soldVehicle, baseVehicle = 0, 0
+	local basePrice = priceAt(buyerId)
+	local multiplierOf = CargoService:SaleMultiplier(player)
+	-- Each item's price with its own bonuses (a finished set adds +10% to its items only).
+	local function priceOf(itemId: string): number?
+		local price = basePrice(itemId)
+		return if price then price * multiplierOf(itemId) else nil
+	end
+	local soldBag, paidBag, soldFromBag = CargoLogic.sellSelected(data.Bag, wanted, priceOf)
+	local soldVehicle, paidVehicle = 0, 0
 	if includeVehicle then
-		soldVehicle, baseVehicle =
+		soldVehicle, paidVehicle =
 			CargoLogic.sellSelected(data.Cargo, CargoLogic.subtract(wanted, soldFromBag), priceOf)
 	end
-	local earned = math.floor((baseBag + baseVehicle) * BonusService:Compute(player, "cash"))
+	local earned = math.floor(paidBag + paidVehicle)
 	local kept = CargoService:PaySale(player, earned)
 	if soldBag + soldVehicle > 0 then
 		PlayerEvents.fire("sell", player)

@@ -4,6 +4,8 @@
 --   game.Players:GetPlayers()[1]:SetAttribute("DebugCash", 100000000)
 --   game.Players:GetPlayers()[1]:SetAttribute("DebugVehicle", "jaosuaTruck")
 --   game.Players:GetPlayers()[1]:SetAttribute("DebugGiveItem", "can:5")   -- into the bag
+--   game.Players:GetPlayers()[1]:SetAttribute("DebugMarkFound", "can,steelBar") -- book only
+--   game.Players:GetPlayers()[1]:SetAttribute("DebugClearBag", true)
 -- Live servers never listen to these.
 
 local Players = game:GetService("Players")
@@ -51,6 +53,23 @@ local function watch(player: Player)
 			for _ = 1, tonumber(count) or 1 do
 				CargoService:AddToBag(player, id)
 			end
+			PlayerStateService:Refresh(player)
+		end
+	end)
+	player:GetAttributeChangedSignal("DebugMarkFound"):Connect(function()
+		local list = player:GetAttribute("DebugMarkFound")
+		player:SetAttribute("DebugMarkFound", nil)
+		if type(list) == "string" then
+			for id in string.gmatch(list, "[^,]+") do
+				CargoService:MarkFound(player, id)
+			end
+		end
+	end)
+	player:GetAttributeChangedSignal("DebugClearBag"):Connect(function()
+		local data = DataService:Get(player)
+		if player:GetAttribute("DebugClearBag") and data then
+			player:SetAttribute("DebugClearBag", nil)
+			table.clear(data.Bag)
 			PlayerStateService:Refresh(player)
 		end
 	end)

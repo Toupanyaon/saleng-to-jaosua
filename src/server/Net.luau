@@ -83,4 +83,6 @@ return {
 	AchievementDone = event("AchievementDone"),
 	-- Server -> client: (kind, ...) for combo big rolls, double digs and surprises (R2).
 	DigBonus = event("DigBonus"),
+	-- Server -> client: (setId, new free title id or nil) when a collection-book set is done (R4).
+	SetDone = event("SetDone"),
 }

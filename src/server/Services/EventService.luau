@@ -16,6 +16,7 @@ local WeightedTable = require(Shared.Loot.WeightedTable)
 
 local Analytics = require(script.Parent.Parent.Analytics)
 local Clock = require(script.Parent.Parent.Clock)
+local CollectionSetService = require(script.Parent.CollectionSetService)
 local DataService = require(script.Parent.DataService)
 local Net = require(script.Parent.Parent.Net)
 local PlayerStateService = require(script.Parent.PlayerStateService)
@@ -60,6 +61,9 @@ function EventService:TryFind(player: Player, data: DataService.PlayerData): str
 	end
 	local isNew = not data.EventItems[item.id]
 	data.EventItems[item.id] = true
+	if isNew then
+		task.defer(CollectionSetService.Check, CollectionSetService, player)
+	end
 	data.Cash += item.value
 	Analytics.earned(player, item.value, data.Cash, "Gameplay", "event:" .. item.id)
 	PlayerStateService:Refresh(player)

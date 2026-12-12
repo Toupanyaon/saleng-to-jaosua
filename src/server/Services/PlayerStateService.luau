@@ -65,6 +65,7 @@ function PlayerStateService:Refresh(player: Player)
 	player:SetAttribute("DigTime", tool.digTime)
 	player:SetAttribute("FoundItems", CollectionLogic.encode(data.Index))
 	player:SetAttribute("EventItems", CollectionLogic.encode(data.EventItems))
+	player:SetAttribute("SetsDone", CollectionLogic.encode(data.CollectionSets))
 	player:SetAttribute("UnlockedZones", ZoneLogic.encode(data.UnlockedZones))
 
 	local leaderstats = player:FindFirstChild("leaderstats")

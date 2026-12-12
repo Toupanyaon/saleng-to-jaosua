@@ -642,15 +642,16 @@ local function sellYard(player: Player, data: DataService.PlayerData)
 		return
 	end
 	local priceOf = CargoService:PriceAt(Buyers.DEFAULT_ID)
-	local sold, base = EmpireLogic.sell(data.Empire.Storage, function(itemId)
+	local multiplierOf = CargoService:SaleMultiplier(player)
+	local sold, paid = EmpireLogic.sell(data.Empire.Storage, function(itemId)
 		local price = priceOf(itemId)
-		return price and price * Empire.YARD_PRICE_FACTOR
+		return price and price * Empire.YARD_PRICE_FACTOR * multiplierOf(itemId)
 	end)
 	if sold == 0 then
 		Net.Notify:FireClient(player, "ไม่มีของที่ขายที่ลานได้")
 		return
 	end
-	local earned = math.floor(base * BonusService:Compute(player, "cash"))
+	local earned = math.floor(paid)
 	local kept = CargoService:PaySale(player, earned)
 	fullNotified[player] = nil
 	Net.Notify:FireClient(

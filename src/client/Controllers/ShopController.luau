@@ -13,7 +13,10 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Buyers = require(Config:WaitForChild("Buyers"))
 local CargoLogic = require(Shared:WaitForChild("Cargo"):WaitForChild("CargoLogic"))
+local CollectionSets = require(Config:WaitForChild("CollectionSets"))
+local Events = require(Config:WaitForChild("Events"))
 local Items = require(Config:WaitForChild("Items"))
+local SetLogic = require(Shared:WaitForChild("Collection"):WaitForChild("SetLogic"))
 local NumberFormat = require(Shared:WaitForChild("Economy"):WaitForChild("NumberFormat"))
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -71,6 +74,15 @@ local function saleTotal(itemId: string, count: number): number
 	return if exact then exact * count else 0
 end
 
+local SET_OF = SetLogic.setOfItem(SetLogic.all(CollectionSets, Events.list))
+
+-- True if this item's collection-book set is done: the server pays it +10% (shown as 📖).
+local function setBonus(itemId: string): boolean
+	local setId = SET_OF[itemId]
+	local done = player:GetAttribute("SetsDone")
+	return setId ~= nil and type(done) == "string" and table.find(string.split(done, ","), setId) ~= nil
+end
+
 local function refresh()
 	if not window.frame.Visible then
 		return
@@ -89,16 +101,18 @@ local function refresh()
 			sellAllTotal += saleTotal(itemId, count)
 			sellAllCount += count
 		end
+		local book = if price and setBonus(itemId) then "📖" else ""
 		local tile = ItemTile.create(Items.byId[itemId], {
 			count = count,
 			footer = if not price
 				then "ไม่รับ"
 				elseif currentBuyerId and Prices.isHot(currentBuyerId, itemId) then string.format(
-					"🔥 ฿%s +%d%%",
+					"🔥%s ฿%s +%d%%",
+					book,
 					NumberFormat.short(price),
 					Prices.HOT_PERCENT
 				)
-				else "฿" .. NumberFormat.short(price) .. "/ชิ้น",
+				else book .. "฿" .. NumberFormat.short(price) .. "/ชิ้น",
 			dimmed = price == nil,
 			selected = itemId == selectedId,
 			-- Items this shop buys come first.
@@ -120,7 +134,14 @@ local function refresh()
 		local item = Items.byId[selectedId]
 		local owned = have[selectedId]
 		quantity = math.clamp(quantity, 1, owned)
-		selectedLabel.Text = string.format("%s %s", item.icon, item.name)
+		selectedLabel.Text = string.format(
+			"%s %s%s",
+			item.icon,
+			item.name,
+			if setBonus(selectedId)
+				then string.format(" 📖+%d%%", math.floor(CollectionSets.BONUS * 100 + 0.5))
+				else ""
+		)
 		selectedLabel.TextColor3 = ItemTile.rarityColor(item.rarity)
 		qtyLabel.Text = string.format("%d / %d", quantity, owned)
 		sellButton.Text =

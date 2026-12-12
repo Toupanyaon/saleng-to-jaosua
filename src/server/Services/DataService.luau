@@ -66,6 +66,7 @@ export type PlayerData = {
 	-- Achievements
 	Stats: { [string]: number }, -- lifetime counters (Config/Achievements.STATS), missing = 0
 	Achievements: { [string]: boolean }, -- achievement ids done
+	CollectionSets: { [string]: boolean }, -- finished collection-book set ids (R4)
 }
 
 local TEMPLATE: PlayerData = {
@@ -103,6 +104,7 @@ local TEMPLATE: PlayerData = {
 	Settings = {},
 	Stats = {},
 	Achievements = {},
+	CollectionSets = {},
 }
 
 local PLAYTIME_TICK = 5

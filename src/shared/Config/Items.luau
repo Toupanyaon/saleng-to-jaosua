@@ -27,7 +27,7 @@ add("plasticBottle", "ขวดพลาสติก", "Common", 2, "🧴")
 add("can", "กระป๋อง", "Common", 3, "🥫")
 add("newspaper", "หนังสือพิมพ์เก่า", "Common", 2, "📰")
 add("cardboard", "กระดาษลัง", "Common", 4, "📦")
-add("glassBottle", "ขวดแก้ว", "Common", 5, "🫙")
+add("glassBottle", "ขวดแก้ว", "Common", 5, "🥛")
 -- Uncommon
 add("copperWire", "สายไฟทองแดง", "Uncommon", 25, "🔌")
 add("steelBar", "เหล็กเส้น", "Uncommon", 30, "🔩")
