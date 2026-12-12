@@ -5,6 +5,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
@@ -130,8 +131,74 @@ local function setRow(row: Row, title: string, currentName: string, nextTier: { 
 	end
 end
 
+-- Gold coins fly from the middle of the screen into the money label (R6): more coins for more
+-- money, a few to 14. The label bounces when the first one lands.
+local COIN_SECONDS = 0.55
+local coinGui: ScreenGui? = nil
+local function flyCoins(gained: number)
+	local hudGui = cashLabel:FindFirstAncestorOfClass("ScreenGui")
+	if not hudGui or player:GetAttribute("EffectsOff") == true then
+		return
+	end
+	-- Their own layer above every window (the sell window is open while selling).
+	if not coinGui then
+		local newGui = Instance.new("ScreenGui")
+		newGui.Name = "CoinFly"
+		newGui.ResetOnSpawn = false
+		newGui.DisplayOrder = 40
+		newGui.IgnoreGuiInset = hudGui.IgnoreGuiInset
+		newGui.Parent = hudGui.Parent
+		coinGui = newGui
+	end
+	local gui = coinGui :: ScreenGui
+	local camera = workspace.CurrentCamera
+	local view = if camera then camera.ViewportSize else Vector2.new(1280, 720)
+	local goal = cashLabel.AbsolutePosition + Vector2.new(40, cashLabel.AbsoluteSize.Y / 2)
+	local count = math.clamp(math.floor(math.log10(math.max(gained, 1)) * 3), 3, 14)
+	for i = 1, count do
+		task.delay((i - 1) * 0.045, function()
+			local coin = Instance.new("TextLabel")
+			coin.Size = UDim2.fromOffset(24, 24)
+			coin.AnchorPoint = Vector2.new(0.5, 0.5)
+			coin.BackgroundColor3 = Theme.gold
+			coin.Text = "฿"
+			coin.TextColor3 = Theme.redDeep
+			coin.Font = Theme.font
+			coin.TextScaled = true
+			coin.ZIndex = 50
+			Theme.corner(coin, 12)
+			local stroke = Instance.new("UIStroke")
+			stroke.Color = Theme.goldLight
+			stroke.Thickness = 2
+			stroke.Parent = coin
+			local start = Vector2.new(view.X / 2 + math.random(-90, 90), view.Y * 0.55 + math.random(-40, 40))
+			local control = Vector2.new((start.X + goal.X) / 2, math.min(start.Y, goal.Y) - math.random(60, 160))
+			coin.Position = UDim2.fromOffset(start.X, start.Y)
+			coin.Parent = gui
+			local began = os.clock()
+			local connection
+			connection = RunService.RenderStepped:Connect(function()
+				local t = math.min((os.clock() - began) / COIN_SECONDS, 1)
+				local e = t * t -- speeds up toward the label
+				local p = start:Lerp(control, e):Lerp(control:Lerp(goal, e), e)
+				coin.Position = UDim2.fromOffset(p.X, p.Y)
+				coin.Size = UDim2.fromOffset(24 - 8 * e, 24 - 8 * e)
+				if t >= 1 then
+					connection:Disconnect()
+					coin:Destroy()
+					if i == 1 then
+						cashScale.Scale = 1.2
+						TweenService:Create(cashScale, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+					end
+				end
+			end)
+		end)
+	end
+end
+
 -- The money counts up (or down) to its new value instead of jumping, and the label bounces.
 local shownCash = 0
+local cashReady = false -- the first value is the saved money, not a gain
 local cashTarget = 0
 local cashSerial = 0
 local function showCash(target: number)
@@ -142,10 +209,10 @@ local function showCash(target: number)
 	cashSerial += 1
 	local serial = cashSerial
 	local from = shownCash
-	if target > from and from > 0 then
-		cashScale.Scale = 1.15
-		TweenService:Create(cashScale, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	if target > from and cashReady then
+		flyCoins(target - from)
 	end
+	cashReady = true
 	task.spawn(function()
 		local started = os.clock()
 		local t = 0

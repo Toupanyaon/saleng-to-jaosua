@@ -36,6 +36,7 @@ local FONT = Theme.font
 local SAFE_SUSPENSE_SECONDS = 1.2
 local POPUP_SECONDS = 1.6
 local EPIC_SECONDS = 1
+local EPIC_REVEAL = 0.5 -- the name waits this long (R6)
 local SCENE_SECONDS = 2.5
 local PHOTO_SECONDS = 8 -- how long the "keep a picture" button stays
 local ZOOM_DISTANCE = 8 -- studs from the player's head
@@ -169,6 +170,27 @@ local function flashScreen(color: Color3)
 	fade.Completed:Once(function()
 		flash.Visible = false
 	end)
+end
+
+-- Epic (R6): the screen edges glow in the item's colour and fade, smaller than the legendary flash.
+local function edgeGlow(color: Color3, seconds: number)
+	if player:GetAttribute("EffectsOff") == true then
+		return
+	end
+	local edge = Instance.new("Frame")
+	edge.BackgroundTransparency = 1
+	edge.Size = UDim2.fromScale(1, 1)
+	edge.Parent = flash.Parent
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = color
+	stroke.Thickness = 28
+	stroke.Transparency = 0.15
+	stroke.Parent = edge
+	TweenService:Create(stroke, TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		Transparency = 1,
+		Thickness = 8,
+	}):Play()
+	Debris:AddItem(edge, seconds + 0.1)
 end
 
 -- Stops the player in place. On foot that is anchoring their own character (only their client
@@ -307,15 +329,23 @@ local function reveal(itemId: string, position: Vector3)
 		legendaryScene(item, position, color)
 		return
 	end
-	showPopup(item.name, Items.RARITY_NAME[rarity], color, POPUP_SECONDS + order * 0.3)
-	if order >= Items.RARITY_ORDER.Rare then
-		burstParticles(position, color, 15 * order)
-	end
 	if rarity == "Epic" then
-		lightPillar(position, color, 2.5, EPIC_SECONDS)
+		-- A short slow reveal: light and glow first, the name half a second later, a second burst.
+		lightPillar(position, color, 2.5, EPIC_SECONDS + EPIC_REVEAL)
+		edgeGlow(color, EPIC_SECONDS + EPIC_REVEAL)
+		burstParticles(position, color, 15 * order)
 		if not scenePlaying then
 			shakeCamera(0.7, EPIC_SECONDS)
 		end
+		task.delay(EPIC_REVEAL, function()
+			showPopup(item.name, Items.RARITY_NAME[rarity], color, POPUP_SECONDS + order * 0.3)
+			burstParticles(position, Theme.goldLight, 40)
+		end)
+		return
+	end
+	showPopup(item.name, Items.RARITY_NAME[rarity], color, POPUP_SECONDS + order * 0.3)
+	if order >= Items.RARITY_ORDER.Rare then
+		burstParticles(position, color, 15 * order)
 	end
 end
 

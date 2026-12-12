@@ -11,6 +11,10 @@ local TweenService = game:GetService("TweenService")
 
 local HttpService = game:GetService("HttpService")
 
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local CollectionLogic = require(Shared:WaitForChild("Collection"):WaitForChild("CollectionLogic"))
+local Items = require(Shared:WaitForChild("Config"):WaitForChild("Items"))
+
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Notify = Remotes:WaitForChild("Notify") :: RemoteEvent
 local ZoneUnlocked = Remotes:WaitForChild("ZoneUnlocked") :: RemoteEvent
@@ -133,11 +137,17 @@ function FeedbackController:Start()
 
 	onNumber("Cash", function(old, new)
 		local gained = new - old
+		if gained <= 0 then
+			return
+		end
+		-- One clink for small money, up to three for big (R6), timed with the flying coins.
+		local clinks = if gained >= 1000 then 3 elseif gained >= 100 then 2 else 1
+		for i = 1, clinks do
+			task.delay(0.35 + (i - 1) * 0.09, Sfx.play, "cash")
+		end
 		if gained >= math.max(BIG_SALE, old * 0.1) then
-			Sfx.play("bigCash")
+			task.delay(0.5, Sfx.play, "bigCash")
 			sparkle(Theme.gold, 25)
-		elseif gained > 0 then
-			Sfx.play("cash")
 		end
 	end)
 	onNumber("CargoCount", function(old, new)
@@ -145,9 +155,12 @@ function FeedbackController:Start()
 			Sfx.play("load")
 		end
 	end)
+	-- Fanfares sized to the moment (R6): a bigger event gets a second, bigger sound and more sparkle.
 	onNumber("EmpireLevel", function(old, new)
 		if new > old then
 			Sfx.play("unlock")
+			sparkle(Theme.gold, 45)
+			task.delay(0.35, Sfx.play, "achievement")
 		end
 	end)
 
@@ -158,10 +171,41 @@ function FeedbackController:Start()
 			if last ~= nil and now ~= last then
 				Sfx.play("upgrade")
 				sparkle(Theme.goldLight, 30)
+				if name == "VehicleId" then -- a new vehicle is the biggest upgrade
+					task.delay(0.3, Sfx.play, "achievement")
+					task.delay(0.3, sparkle, Theme.gold, 50)
+				end
 			end
 			last = now
 		end)
 	end
+
+	-- First time an item enters the book: a short chime after the find's own reveal sound.
+	-- Legendary finds already get the big scene (LootController).
+	local function found(): { [string]: boolean }
+		local raw = player:GetAttribute("FoundItems")
+		return CollectionLogic.decode(if type(raw) == "string" then raw else "")
+	end
+	local known = if player:GetAttribute("FoundItems") ~= nil then found() else nil
+	player:GetAttributeChangedSignal("FoundItems"):Connect(function()
+		local now = found()
+		if known then
+			local best = 0
+			for itemId in now do
+				local item = Items.byId[itemId]
+				if not known[itemId] and item then
+					best = math.max(best, Items.RARITY_ORDER[item.rarity])
+				end
+			end
+			if best >= Items.RARITY_ORDER.Rare and best < Items.RARITY_ORDER.Legendary then
+				task.delay(0.6, Sfx.play, "unlock")
+				task.delay(0.6, sparkle, Theme.goldLight, 20)
+			elseif best > 0 and best < Items.RARITY_ORDER.Rare then
+				task.delay(0.6, Sfx.play, "reward")
+			end
+		end
+		known = now
+	end)
 
 	local claimed = dailyClaimed()
 	player:GetAttributeChangedSignal("DailyState"):Connect(function()
@@ -175,6 +219,8 @@ function FeedbackController:Start()
 
 	ZoneUnlocked.OnClientEvent:Connect(function()
 		Sfx.play("unlock")
+		sparkle(Theme.gold, 40)
+		task.delay(0.35, Sfx.play, "reward")
 	end)
 	Notify.OnClientEvent:Connect(function(_, kind)
 		if kind == "Danger" then

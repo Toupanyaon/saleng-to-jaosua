@@ -476,6 +476,78 @@ function VehicleBuilder.build(vehicleId: string, paint: Paint, pivot: CFrame): M
 	return model
 end
 
+-- A full vehicle spills over a little (R6): a few junk pieces stick out above and past the pile.
+-- Each uses a Weld with a "BaseC0" attribute so the driver's screen can shake them while driving
+-- (client CargoShakeController). Removed when the vehicle is no longer full.
+local OVERFLOW = {
+	-- size, offset from the pile's top centre as fractions of the pile (x, z), tilt (degrees)
+	{
+		size = Vector3.new(1.4, 0.5, 0.9),
+		x = -0.45,
+		z = 0.3,
+		tilt = Vector3.new(0, 20, 25),
+		color = Color3.fromRGB(120, 95, 70),
+	},
+	{
+		size = Vector3.new(0.5, 0.5, 1.6),
+		x = 0.4,
+		z = -0.35,
+		tilt = Vector3.new(30, 0, -15),
+		color = Color3.fromRGB(110, 120, 130),
+	},
+	{
+		size = Vector3.new(0.9, 0.9, 0.9),
+		x = 0.05,
+		z = 0.05,
+		tilt = Vector3.new(15, 40, 10),
+		color = Color3.fromRGB(160, 130, 80),
+	},
+}
+
+local function setOverflow(model: Model, pile: BasePart, pileC0: CFrame, full: boolean)
+	local existing = {}
+	for _, child in model:GetChildren() do
+		if child.Name == "Overflow" then
+			table.insert(existing, child)
+		end
+	end
+	local key = if full then string.format("%.2f", pile.Size.Y) else ""
+	if model:GetAttribute("OverflowKey") == key then
+		return
+	end
+	model:SetAttribute("OverflowKey", key)
+	for _, child in existing do
+		child:Destroy()
+	end
+	local chassis = model.PrimaryPart
+	if not full or not chassis then
+		return
+	end
+	for _, piece in OVERFLOW do
+		local part = Instance.new("Part")
+		part.Name = "Overflow"
+		part.Size = piece.size
+		part.Color = piece.color
+		part.Material = Enum.Material.Ground
+		part.Massless = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		local c0 = pileC0
+			* CFrame.new(piece.x * pile.Size.X, pile.Size.Y / 2 + piece.size.Y * 0.3, piece.z * pile.Size.Z)
+			* CFrame.Angles(math.rad(piece.tilt.X), math.rad(piece.tilt.Y), math.rad(piece.tilt.Z))
+		part.CFrame = chassis.CFrame * c0
+		part.Parent = model
+		local weld = Instance.new("Weld")
+		weld.Name = "OverflowWeld"
+		weld.Part0 = chassis
+		weld.Part1 = part
+		weld.C0 = c0
+		weld:SetAttribute("BaseC0", c0)
+		weld.Parent = part
+	end
+end
+
 -- Shows the cargo as a pile on the bed: `fraction` 0..1 of the vehicle's capacity.
 -- `glow` adds a golden light when the cargo holds something legendary.
 function VehicleBuilder.setPile(model: Model, fraction: number, glow: boolean)
@@ -495,6 +567,7 @@ function VehicleBuilder.setPile(model: Model, fraction: number, glow: boolean)
 	pile.Transparency = if f <= 0 then 1 else 0
 	local c0 = weld.C0
 	weld.C0 = CFrame.new(c0.Position.X, bedY + height / 2, c0.Position.Z)
+	setOverflow(model, pile, weld.C0, f >= 1)
 
 	local light = pile:FindFirstChildOfClass("PointLight")
 	if glow and not light then
