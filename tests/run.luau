@@ -24,6 +24,7 @@ local suites = {
 	"DigLogicTest",
 	"ServerEventTest",
 	"SetLogicTest",
+	"ChaseRulesTest",
 	"BalanceTest",
 }
 

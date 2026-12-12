@@ -6,6 +6,7 @@
 --   game.Players:GetPlayers()[1]:SetAttribute("DebugGiveItem", "can:5")   -- into the bag
 --   game.Players:GetPlayers()[1]:SetAttribute("DebugMarkFound", "can,steelBar") -- book only
 --   game.Players:GetPlayers()[1]:SetAttribute("DebugClearBag", true)
+--   game.Players:GetPlayers()[1]:SetAttribute("DebugChase", "can")  -- you as your own thief
 -- Live servers never listen to these.
 
 local Players = game:GetService("Players")
@@ -19,6 +20,7 @@ local CargoService = require(script.Parent.CargoService)
 
 local DataService = require(script.Parent.DataService)
 local PlayerStateService = require(script.Parent.PlayerStateService)
+local StealService = require(script.Parent.StealService)
 local VehicleService = require(script.Parent.VehicleService)
 
 local StudioDebugService = {}
@@ -63,6 +65,13 @@ local function watch(player: Player)
 			for id in string.gmatch(list, "[^,]+") do
 				CargoService:MarkFound(player, id)
 			end
+		end
+	end)
+	player:GetAttributeChangedSignal("DebugChase"):Connect(function()
+		local itemId = player:GetAttribute("DebugChase")
+		player:SetAttribute("DebugChase", nil)
+		if type(itemId) == "string" then
+			StealService:DebugChase(player, itemId)
 		end
 	end)
 	player:GetAttributeChangedSignal("DebugClearBag"):Connect(function()

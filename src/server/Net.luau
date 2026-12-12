@@ -85,4 +85,6 @@ return {
 	DigBonus = event("DigBonus"),
 	-- Server -> client: (setId, new free title id or nil) when a collection-book set is done (R4).
 	SetDone = event("SetDone"),
+	-- Server -> robbed player: (thief: Player, itemId, seconds to reclaim) to start the chase (R5).
+	Stolen = event("Stolen"),
 }

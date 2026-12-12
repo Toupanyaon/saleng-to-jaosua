@@ -261,6 +261,27 @@ function CargoService:TakeRandomFromVehicle(player: Player): string?
 	return itemId
 end
 
+-- Removes one of this item from the bag (a reclaimed steal). Returns false if there is none.
+function CargoService:TakeFromBag(player: Player, itemId: string): boolean
+	local data = DataService:Get(player)
+	local index = data and table.find(data.Bag, itemId)
+	if not data or not index then
+		return false
+	end
+	table.remove(data.Bag, index)
+	PlayerStateService:Refresh(player)
+	return true
+end
+
+-- Free slots on the player's vehicle.
+function CargoService:VehicleFreeSpace(player: Player): number
+	local data = DataService:Get(player)
+	if not data then
+		return 0
+	end
+	return math.max(Upgrades.vehicle(data.Vehicle).capacity - #data.Cargo, 0)
+end
+
 -- Puts an item back on the vehicle (undo a steal that could not complete). Ignores capacity.
 function CargoService:ReturnToVehicle(player: Player, itemId: string)
 	local data = DataService:Get(player)

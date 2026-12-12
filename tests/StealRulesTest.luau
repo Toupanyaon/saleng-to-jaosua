@@ -67,4 +67,8 @@ assert(
 	"cooldown reason should count down, got " .. tostring(cooldownReason)
 )
 
+-- R5: a thief who was caught may not steal for a while.
+expectBlocked(facts({ thiefBannedUntil = 1030 }), "caught thief still banned")
+expectAllowed(facts({ thiefBannedUntil = 1000 }), "ban just ended")
+
 return nil

@@ -8,6 +8,7 @@ export type Facts = {
 	sameUser: boolean,
 	distance: number,
 	thiefLastSteal: number?, -- os.clock() of the thief's last successful steal
+	thiefBannedUntil: number?, -- os.clock() until which a caught thief may not steal (R5)
 	victimProtectedUntil: number?, -- os.clock() until which the victim can't be robbed
 	thiefPlaySeconds: number,
 	victimPlaySeconds: number,
@@ -64,6 +65,14 @@ function StealRules.check(f: Facts): (boolean, string?)
 	if f.thiefLastSteal and f.now - f.thiefLastSteal < StealRules.THIEF_COOLDOWN then
 		local waitFor = math.ceil(StealRules.THIEF_COOLDOWN - (f.now - f.thiefLastSteal))
 		return false, string.format("รออีก %d วินาที", waitFor)
+	end
+	if f.thiefBannedUntil and f.now < f.thiefBannedUntil then
+		local waitFor = math.ceil(f.thiefBannedUntil - f.now)
+		return false,
+			string.format(
+				"โดนทวงคืนมา ห้ามขโมยอีก %d วินาที",
+				waitFor
+			)
 	end
 	if f.victimProtectedUntil and f.now < f.victimProtectedUntil then
 		return false, "คนนี้เพิ่งโดนขโมยไป รอสักพัก"

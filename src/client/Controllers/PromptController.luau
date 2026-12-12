@@ -7,6 +7,7 @@
 --       Others  everyone else who isn't in the owner's crew (steal)
 --       Crew    the owner's crew, while they have something in their bag (load onto it)
 --       Riders  whoever may ride along: crew, friends, or anyone if the owner allows it
+--       Chasers the robbed player (ChaseOwnerUserId) and their crew (reclaim from a thief, R5)
 --     The server still checks who triggered every prompt.
 --
 -- The hold time must be set before a prompt appears: the default prompt UI reads HoldDuration
@@ -51,6 +52,15 @@ end
 
 -- Whether this player is one of the people the prompt is for.
 local function isForMe(prompt: ProximityPrompt): boolean
+	if prompt:GetAttribute("Audience") == "Chasers" then
+		local robbedId = prompt:GetAttribute("ChaseOwnerUserId")
+		if robbedId == player.UserId then
+			return true
+		end
+		local robbed = if type(robbedId) == "number" then Players:GetPlayerByUserId(robbedId) else nil
+		local crewId = player:GetAttribute("CrewId")
+		return robbed ~= nil and crewId ~= nil and robbed:GetAttribute("CrewId") == crewId
+	end
 	local ownerId = ownerIdOf(prompt)
 	if not ownerId then
 		return true
