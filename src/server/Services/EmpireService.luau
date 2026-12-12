@@ -285,7 +285,9 @@ local function rebuild(player: Player)
 				loadVehicle(player, bay)
 			end
 		end)
-		addPrompt(
+		-- The parked vehicle's own R prompt (bag onto the vehicle) is usually closer. AlwaysShow lets
+		-- this one show and fire too; either order ends with bag and cargo in storage.
+		local store = addPrompt(
 			bay,
 			"StorePrompt",
 			"เทเข้าโกดัง",
@@ -296,8 +298,9 @@ local function rebuild(player: Player)
 					storeItems(player, bay)
 				end
 			end
-		).UIOffset =
-			Vector2.new(0, -90)
+		)
+		store.UIOffset = Vector2.new(0, -90)
+		store.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
 	end
 
 	for i = 1, math.min(data.Empire.Workers, Empire.MAX_WORKER_NPCS) do
