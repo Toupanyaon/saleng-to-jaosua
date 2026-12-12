@@ -71,14 +71,28 @@ end
 
 -- The two-month path (docs/GAME_DESIGN.md): a free player with no boosts, one hour a day, so hours
 -- of play read as days. Fails when a price change moves a milestone far from its target.
+local Achievements = require("../src/shared/Config/Achievements")
 local Empire = require("../src/shared/Config/Empire")
 local Progression = require("./Progression")
 local Upgrades = require("../src/shared/Config/Upgrades")
 
+local Zones = require("../src/shared/Config/Zones")
+
 local events = Progression.simulate(75)
+local function minutes(m: number): number
+	return m / 60
+end
+-- docs/plan/fun-plan-r2.md R1: the first hours spread out, hour 8 onward unchanged.
 local targets: { { name: string, hours: number } } = {
-	{ name = Upgrades.tool("stick").name, hours = 2 / 60 },
-	{ name = Upgrades.vehicle("craneTruck").name, hours = 1.5 },
+	{ name = Upgrades.vehicle("motorSaleng").name, hours = minutes(6) },
+	{ name = Upgrades.tool("tongs").name, hours = minutes(10) },
+	{ name = "โซน" .. Zones.byId.nightMarket.name, hours = minutes(15) },
+	{ name = Upgrades.bag("bigSack").name, hours = minutes(20) },
+	{ name = Upgrades.vehicle("pickup").name, hours = minutes(30) },
+	{ name = "โซน" .. Zones.byId.temple.name, hours = minutes(45) },
+	{ name = Upgrades.bag("giantSack").name, hours = minutes(55) },
+	{ name = Upgrades.vehicle("sixWheeler").name, hours = minutes(75) },
+	{ name = Upgrades.vehicle("craneTruck").name, hours = 2.5 },
 	{ name = Upgrades.vehicle("tenWheeler").name, hours = 8 },
 	{ name = "อาณาจักร " .. Empire.level(1).name, hours = 12 },
 	{ name = "อาณาจักร " .. Empire.level(2).name, hours = 18 },
@@ -89,6 +103,8 @@ local targets: { { name: string, hours: number } } = {
 	{ name = "อาณาจักร " .. Empire.level(5).name, hours = 60 },
 }
 print("  two-month path (hours of play; one hour a day = days):")
+local stickHours = Progression.timeOf(events, Upgrades.tool("stick").name)
+assert(stickHours and stickHours <= minutes(2), "the first tool must come within 2 minutes")
 for _, target in targets do
 	local hours = Progression.timeOf(events, target.name)
 	assert(hours, target.name .. ": not reached in 75 hours")
@@ -98,6 +114,30 @@ for _, target in targets do
 		string.format("%s: reached at %.1f h, target %.1f h", target.name, hours, target.hours)
 	)
 end
+
+-- Something new (an upgrade, a zone, an empire level or an achievement) at least every 20 minutes
+-- in the first 3 hours and every 45 minutes up to hour 12. Workers don't count, and neither do the
+-- first epic and legendary finds: those depend on luck.
+local luckBased = {
+	["🏆 " .. Achievements.byId.firstEpic.name] = true,
+	["🏆 " .. Achievements.byId.firstLegend.name] = true,
+}
+print("  new things, first 12 hours (minutes):")
+local last = 0
+for _, event in events do
+	local t = event.hours * 60
+	if last >= 12 * 60 then
+		break
+	end
+	if not string.find(event.name, "ลูกน้อง", 1, true) and not luckBased[event.name] then
+		-- The 20-minute rule covers windows inside the first 3 hours, the 45-minute rule the rest.
+		local deadline = if last + 20 <= 180 then last + 20 else math.max(last, 180) + 45
+		print(string.format("    %6.1f  +%5.1f  %s", t, t - last, event.name))
+		assert(t <= deadline, string.format("nothing new between %.1f and %.1f minutes (%s)", last, t, event.name))
+		last = t
+	end
+end
+assert(#Achievements.list >= 25, "about 30 achievements")
 
 -- A worker pays for itself within 2 hours of play, at the level that first allows hiring it.
 local everywhere = { community = true, nightMarket = true, temple = true }

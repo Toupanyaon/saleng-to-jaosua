@@ -82,12 +82,13 @@ local none = {}
 assert(ZoneLogic.blocker(nil, none, "saleng", 0, tierOf) == "unknown", "unknown zone")
 assert(ZoneLogic.blocker(Zones.byId.community, none, "saleng", 0, tierOf) == "owned", "community is free")
 assert(ZoneLogic.blocker(nightMarket, none, "saleng", 1e9, tierOf) == "vehicle", "needs a motor saleng")
-assert(ZoneLogic.blocker(nightMarket, none, "motorSaleng", 1999, tierOf) == "cash", "needs 2,000")
-assert(ZoneLogic.blocker(nightMarket, none, "motorSaleng", 2000, tierOf) == nil, "motor saleng + 2,000 unlocks")
-assert(ZoneLogic.blocker(nightMarket, none, "tenWheeler", 2000, tierOf) == nil, "bigger vehicles count too")
+local nightCost, templeCost = nightMarket.cost, temple.cost
+assert(ZoneLogic.blocker(nightMarket, none, "motorSaleng", nightCost - 1, tierOf) == "cash", "needs the cost")
+assert(ZoneLogic.blocker(nightMarket, none, "motorSaleng", nightCost, tierOf) == nil, "motor saleng + cost unlocks")
+assert(ZoneLogic.blocker(nightMarket, none, "tenWheeler", nightCost, tierOf) == nil, "bigger vehicles count too")
 assert(ZoneLogic.blocker(nightMarket, { nightMarket = true }, "pickup", 1e9, tierOf) == "owned", "already owned")
 assert(ZoneLogic.blocker(temple, none, "motorSaleng", 1e9, tierOf) == "vehicle", "temple needs a pickup")
-assert(ZoneLogic.blocker(temple, none, "pickup", 25000, tierOf) == nil, "pickup + 25,000 unlocks the temple")
+assert(ZoneLogic.blocker(temple, none, "pickup", templeCost, tierOf) == nil, "pickup + cost unlocks the temple")
 
 assert(ZoneLogic.canEnter(nil, none), "outside every zone is always fine")
 assert(ZoneLogic.canEnter(Zones.byId.community, none), "community is open to everyone")

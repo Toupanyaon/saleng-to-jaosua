@@ -116,6 +116,10 @@ function CargoService:PaySale(seller: Player, earned: number): number
 		end
 		PlayerStateService:Refresh(member)
 	end
+	if earned > 0 then
+		PlayerEvents.fire("stat", seller, "sales", 1)
+		PlayerEvents.fire("stat", seller, "earned", kept)
+	end
 	return kept
 end
 

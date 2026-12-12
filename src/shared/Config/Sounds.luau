@@ -62,6 +62,10 @@ return {
 		upgrade = tune(PLUCK, 0.1, 0.45, { 7, 12, 16, 24 }),
 		unlock = with({ { BOOM, 10, 0, 0.2 } :: Note }, tune(PLUCK, 0.1, 0.5, { 0, 4, 7, 12, 16, 19, 24 })),
 		reward = tune(PLUCK, 0.08, 0.45, { 12, 14, 16, 19, 24 }),
+		achievement = with(
+			tune(PLUCK, 0.09, 0.5, { 12, 16, 19, 24 }),
+			{ { PLUCK, 28, 0.42, 0.6 }, { PLUCK, 31, 0.42, 0.5 } } :: { Note }
+		),
 		stolen = tune(PLUCK, 0.12, 0.5, { 4, 1, -3 }),
 		error = tune(PLUCK, 0.1, 0.35, { -2, -7 }),
 

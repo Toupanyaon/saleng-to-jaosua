@@ -79,4 +79,6 @@ return {
 	HornPlayed = event("HornPlayed"),
 	-- Settings: client turns one on or off ("MusicOff" | "EffectsOff" | "ShakeOff", boolean).
 	SetSetting = event("SetSetting"),
+	-- Achievements: server -> client (achievementId, cash reward, new free title id or nil).
+	AchievementDone = event("AchievementDone"),
 }

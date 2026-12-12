@@ -14,6 +14,8 @@ local CYCLE_CAP = 60 -- trips at most this many items long (players sell before 
 local HAUL_SECONDS = 25 -- per truckload of empire goods, besides the drive: loading and selling
 local SESSION_HOURS = 1 -- play per day: the rest of the day, workers earn offline
 
+local AchievementLogic = require("../src/shared/Achievements/AchievementLogic")
+local Achievements = require("../src/shared/Config/Achievements")
 local Buyers = require("../src/shared/Config/Buyers")
 local Daily = require("../src/shared/Config/Daily")
 local Empire = require("../src/shared/Config/Empire")
@@ -72,8 +74,32 @@ function Progression.workerIncomePerHour(level: number, unlocked: { [string]: bo
 		/ Empire.WORKER_INTERVAL
 end
 
+-- Chance per dig that a find is rare-or-better, epic, and legendary.
+local function findChances(entries: { LootTables.Entry }, luck: number): (number, number, number)
+	local total, rare, epic, legendary = 0, 0, 0, 0
+	for _, entry in entries do
+		local w = if entry.luckScaled then entry.weight * luck else entry.weight
+		total += w
+		if entry.luckScaled then
+			rare += w
+		end
+		local rarity = Items.byId[entry.id].rarity
+		if rarity == "Epic" then
+			epic += w
+		elseif rarity == "Legendary" then
+			legendary += w
+		end
+	end
+	return rare / total, epic / total, legendary / total
+end
+
 export type Event = { name: string, hours: number }
-export type Overrides = { levelCosts: { [number]: number }?, vehiclePrices: { [number]: number }? }
+export type Sample = { hours: number, digs: number, earned: number, sales: number, rares: number }
+export type Overrides = {
+	levelCosts: { [number]: number }?,
+	vehiclePrices: { [number]: number }?,
+	trace: { Sample }?, -- filled with the lifetime counters after every trip
+}
 
 function Progression.simulate(maxHours: number, overrides: Overrides?): { Event }
 	local levelCosts = overrides and overrides.levelCosts or {}
@@ -86,6 +112,39 @@ function Progression.simulate(maxHours: number, overrides: Overrides?): { Event 
 	local session = 0
 	local function log(name: string)
 		table.insert(events, { name = name, hours = t / 3600 })
+	end
+	-- Achievements the simulation can time (the rest depend on luck, friends or days played).
+	local stats = { digs = 0, earned = 0, sales = 0, rares = 0, epics = 0, legendaries = 0 }
+	local done: { [string]: boolean } = {}
+	local vehicleTiers = {}
+	for i, v in Upgrades.vehicles do
+		vehicleTiers[v.id] = i
+	end
+	local zonesTotal = 0
+	for _ in Zones.byId do
+		zonesTotal += 1
+	end
+	local function checkAchievements()
+		local zones = 0
+		for _ in unlocked do
+			zones += 1
+		end
+		local context: AchievementLogic.Context = {
+			stats = stats,
+			collection = 0,
+			collectionTotal = math.huge,
+			zones = zones,
+			zonesTotal = zonesTotal,
+			vehicleTier = vehicle,
+			vehicleTiers = vehicleTiers,
+			empireLevel = level,
+			streak = 0,
+		}
+		for _, achievement in AchievementLogic.newlyDone(Achievements.list, context, done) do
+			done[achievement.id] = true
+			cash += AchievementLogic.reward(Upgrades.vehicles[vehicle].id, Achievements.REWARD_BY_VEHICLE)
+			log("🏆 " .. achievement.name)
+		end
 	end
 
 	-- Everything a player could buy next: (name, price, apply).
@@ -174,11 +233,14 @@ function Progression.simulate(maxHours: number, overrides: Overrides?): { Event 
 	while t < maxHours * 3600 do
 		-- Best pile this player can dig.
 		local luck = Upgrades.tools[tool].luck
-		local best = 0
+		local best, bestEntries = 0, LootTables.piles.household.entries
 		for zoneId, zone in Zones.byId do
 			if unlocked[zoneId] then
 				for _, pileType in zone.piles do
-					best = math.max(best, Progression.evPerDig(LootTables.piles[pileType].entries, luck, unlocked))
+					local ev = Progression.evPerDig(LootTables.piles[pileType].entries, luck, unlocked)
+					if ev > best then
+						best, bestEntries = ev, LootTables.piles[pileType].entries
+					end
 				end
 			end
 		end
@@ -202,7 +264,24 @@ function Progression.simulate(maxHours: number, overrides: Overrides?): { Event 
 			end
 		end
 		local each = Progression.workerIncomePerHour(level, unlocked) * Empire.WORKER_INTERVAL / 3600
-		cash += items * best + workerItems * each
+		local earned = items * best + workerItems * each
+		cash += earned
+		local rare, epic, legendary = findChances(bestEntries, luck)
+		stats.digs += items
+		stats.earned += earned
+		stats.sales += 1
+		stats.rares += items * rare
+		stats.epics += items * epic
+		stats.legendaries += items * legendary
+		if overrides and overrides.trace then
+			table.insert(overrides.trace, {
+				hours = t / 3600,
+				digs = stats.digs,
+				earned = stats.earned,
+				sales = stats.sales,
+				rares = stats.rares,
+			})
+		end
 		t += seconds + workerItems / v.capacity * (2 * SHOP_DISTANCE / v.maxSpeed + HAUL_SECONDS)
 
 		-- Buy the cheapest thing available, repeatedly, while affordable.
@@ -220,6 +299,7 @@ function Progression.simulate(maxHours: number, overrides: Overrides?): { Event 
 			cheapest.apply()
 			log(cheapest.name)
 		end
+		checkAchievements()
 	end
 	return events
 end

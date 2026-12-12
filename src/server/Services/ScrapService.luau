@@ -23,6 +23,7 @@ local DailyService = require(script.Parent.DailyService)
 local EventService = require(script.Parent.EventService)
 local ZoneService = require(script.Parent.ZoneService)
 local Net = require(script.Parent.Parent.Net)
+local PlayerEvents = require(script.Parent.Parent.PlayerEvents)
 
 local PILE_TAG = "ScrapPile"
 local EVENT_SPAWN_TAG = "EventSpawn"
@@ -130,6 +131,21 @@ local function findNormal(player: Player, pile: Pile)
 
 	local granted = Items.byId[grantId]
 	local rank = Items.RARITY_ORDER[granted.rarity]
+	-- Lifetime counters for achievements (AchievementService).
+	if safeContentId then
+		PlayerEvents.fire("stat", player, "safes", 1)
+	end
+	if pile.pileType == "truck" then
+		PlayerEvents.fire("stat", player, "truckDigs", 1)
+	end
+	if rank >= Items.RARITY_ORDER.Rare then
+		PlayerEvents.fire("stat", player, "rares", 1)
+	end
+	if granted.rarity == "Epic" then
+		PlayerEvents.fire("stat", player, "epics", 1)
+	elseif granted.rarity == "Legendary" then
+		PlayerEvents.fire("stat", player, "legendaries", 1)
+	end
 	if rank >= Items.RARITY_ORDER.Uncommon then
 		DailyService:Progress(player, "findGood", 1)
 	end

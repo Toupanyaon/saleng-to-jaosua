@@ -2,14 +2,18 @@
 -- The collection book ("สมุดสะสม"): every item in the game, grouped by rarity from common to
 -- legendary. Found items show their picture; missing ones are a "?" silhouette. Tapping an item
 -- shows where it can be found. Reads the FoundItems attribute. Display only, no rewards (yet).
+-- A second page lists lifetime achievements (AchievementState attribute from AchievementService).
 
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
+local Achievements = require(Config:WaitForChild("Achievements"))
 local CollectionLogic = require(Shared:WaitForChild("Collection"):WaitForChild("CollectionLogic"))
+local Cosmetics = require(Config:WaitForChild("Cosmetics"))
 local EventLogic = require(Shared:WaitForChild("Events"):WaitForChild("EventLogic"))
 local Events = require(Config:WaitForChild("Events"))
 local GameDay = require(Shared:WaitForChild("Time"):WaitForChild("GameDay"))
@@ -35,6 +39,8 @@ local window: Window.Window
 local list: ScrollingFrame
 local detail: ScrollingFrame
 local selectedId: string? = nil
+local page: "items" | "achievements" = "items"
+local pageButton: TextButton
 
 local refresh: () -> ()
 
@@ -219,8 +225,122 @@ local function addEvents(found: { [string]: boolean }, firstOrder: number)
 	end
 end
 
+local function clearList()
+	for _, child in list:GetChildren() do
+		if not child:IsA("UIListLayout") and not child:IsA("UIPadding") then
+			child:Destroy()
+		end
+	end
+end
+
+-- One row per achievement: icon, name, progress bar (or ✅), done ones last.
+local function achievementRow(achievement: any, isDone: boolean, value: number, target: number, order: number)
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, -12, 0, 56)
+	row.LayoutOrder = order
+	row.BackgroundColor3 = if isDone then Theme.redDeep else Theme.redDark
+	row.Parent = list
+	Theme.corner(row, 8)
+	Theme.label({
+		Size = UDim2.fromOffset(44, 44),
+		Position = UDim2.fromOffset(6, 6),
+		Text = achievement.icon,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	}, row)
+	Theme.label({
+		Size = UDim2.new(1, -150, 0, 24),
+		Position = UDim2.fromOffset(56, 4),
+		Text = achievement.name,
+		TextColor3 = if isDone then Theme.gold else Theme.white,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, row)
+	if isDone then
+		Theme.label({
+			Size = UDim2.fromOffset(80, 44),
+			Position = UDim2.new(1, -88, 0, 6),
+			Text = "✅",
+		}, row)
+		return
+	end
+	local track = Instance.new("Frame")
+	track.Size = UDim2.new(1, -150, 0, 12)
+	track.Position = UDim2.fromOffset(56, 34)
+	track.BackgroundColor3 = Theme.redDeep
+	track.Parent = row
+	Theme.corner(track, 6)
+	local fill = Instance.new("Frame")
+	fill.Size = UDim2.fromScale(if target > 0 then math.clamp(value / target, 0, 1) else 0, 1)
+	fill.BackgroundColor3 = Theme.gold
+	fill.Parent = track
+	Theme.corner(fill, 6)
+	Theme.label({
+		Size = UDim2.fromOffset(84, 24),
+		Position = UDim2.new(1, -90, 0, 28),
+		Text = NumberFormat.short(value) .. "/" .. NumberFormat.short(target),
+		TextColor3 = Theme.goldLight,
+		TextScaled = false,
+		TextSize = 15,
+	}, row)
+end
+
+local function refreshAchievements()
+	clearList()
+	Window.clearContent(detail)
+	local raw = player:GetAttribute("AchievementState")
+	local ok, state = pcall(function()
+		return HttpService:JSONDecode(if type(raw) == "string" then raw else "{}")
+	end)
+	local done: { [string]: boolean } = {}
+	local progress = if ok and type(state) == "table" and type(state.progress) == "table" then state.progress else {}
+	local doneCount = 0
+	if ok and type(state) == "table" and type(state.done) == "table" then
+		for _, id in state.done do
+			done[id] = true
+			doneCount += 1
+		end
+	end
+	for i, achievement in Achievements.list do
+		local isDone = done[achievement.id] == true
+		local p = progress[achievement.id]
+		local value = if type(p) == "table" then tonumber(p[1]) or 0 else 0
+		local target = if type(p) == "table" then tonumber(p[2]) or 1 else 1
+		-- Unfinished first, closest to done on top; finished at the bottom.
+		local share = if target > 0 then math.clamp(value / target, 0, 0.999) else 0
+		local order = if isDone then 2000 + i else math.floor((1 - share) * 1000)
+		achievementRow(achievement, isDone, value, target, order)
+	end
+	window.title.Text = string.format("🏆 ความสำเร็จ  %d/%d", doneCount, #Achievements.list)
+
+	Window.line(detail, "🏆 ความสำเร็จ", { color = Theme.gold, size = 22 })
+	Window.line(
+		detail,
+		"ทำสำเร็จแต่ละอันได้เงินตามระดับรถที่มีตอนนั้น",
+		{ size = 16, bold = false }
+	)
+	Window.line(
+		detail,
+		string.format("ทุก %d อันได้ฉายาฟรี 1 อัน", Achievements.TITLE_EVERY),
+		{ size = 16, bold = false }
+	)
+	for i, titleId in Achievements.TITLES do
+		local title = Cosmetics.byId[titleId]
+		local need = i * Achievements.TITLE_EVERY
+		local got = doneCount >= need
+		Window.line(
+			detail,
+			string.format("%s %s %s  (%d)", if got then "✅" else "🔒", title.icon, title.name, need),
+			{ color = if got then Theme.gold else Theme.muted, size = 16, bold = false }
+		)
+	end
+end
+
 function refresh()
 	if not window.frame.Visible then
+		return
+	end
+	pageButton.Text = if page == "items" then "🏆 ความสำเร็จ" else "📖 ของสะสม"
+	if page == "achievements" then
+		refreshAchievements()
 		return
 	end
 	local found = foundSet("FoundItems")
@@ -242,11 +362,7 @@ function refresh()
 		table.insert(sections, section)
 	end
 
-	for _, child in list:GetChildren() do
-		if not child:IsA("UIListLayout") and not child:IsA("UIPadding") then
-			child:Destroy()
-		end
-	end
+	clearList()
 
 	for sectionIndex, section in sections do
 		local isFactory = section.rarity == FACTORY_SECTION
@@ -288,6 +404,14 @@ function CollectionController:Init()
 	local toggle = BottomBar.add("📖", "สมุดสะสม", 3)
 
 	window = Window.create(gui, "📖 สมุดสะสม")
+	pageButton = Theme.button("🏆 ความสำเร็จ", "gold", window.title.Parent :: Instance)
+	pageButton.Size = UDim2.fromOffset(170, 40)
+	pageButton.Position = UDim2.new(1, -236, 0, 7)
+	window.title.Size = UDim2.new(1, -250, 0, 38)
+	pageButton.Activated:Connect(function()
+		page = if page == "items" then "achievements" else "items"
+		refresh()
+	end)
 
 	list = Instance.new("ScrollingFrame")
 	list.BackgroundTransparency = 1
@@ -321,6 +445,11 @@ end
 function CollectionController:Start()
 	player:GetAttributeChangedSignal("FoundItems"):Connect(refresh)
 	player:GetAttributeChangedSignal("EventItems"):Connect(refresh)
+	player:GetAttributeChangedSignal("AchievementState"):Connect(function()
+		if page == "achievements" then
+			refresh()
+		end
+	end)
 end
 
 return CollectionController

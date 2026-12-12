@@ -33,7 +33,7 @@ local vehicles: { Vehicle } = {
 		maxSpeed = 30,
 		turnRate = 2.2,
 		passengerSeats = 1,
-		price = 400,
+		price = 4000,
 	},
 	{
 		id = "pickup",
@@ -42,7 +42,7 @@ local vehicles: { Vehicle } = {
 		maxSpeed = 40,
 		turnRate = 1.9,
 		passengerSeats = 2,
-		price = 4000,
+		price = 62000,
 	},
 	{
 		id = "sixWheeler",
@@ -51,7 +51,7 @@ local vehicles: { Vehicle } = {
 		maxSpeed = 45,
 		turnRate = 1.5,
 		passengerSeats = 2,
-		price = 40000,
+		price = 170_000,
 	},
 	{
 		id = "craneTruck",
@@ -60,7 +60,7 @@ local vehicles: { Vehicle } = {
 		maxSpeed = 47,
 		turnRate = 1.4,
 		passengerSeats = 2,
-		price = 600000,
+		price = 220_000,
 	},
 	{
 		id = "tenWheeler",
@@ -69,7 +69,7 @@ local vehicles: { Vehicle } = {
 		maxSpeed = 50,
 		turnRate = 1.2,
 		passengerSeats = 2,
-		price = 3500000,
+		price = 1_500_000,
 	},
 	{
 		id = "trailerTruck",
@@ -78,7 +78,7 @@ local vehicles: { Vehicle } = {
 		maxSpeed = 54,
 		turnRate = 1.1,
 		passengerSeats = 2,
-		price = 4200000,
+		price = 7_700_000,
 	},
 	{
 		id = "jaosuaTruck",
@@ -87,20 +87,45 @@ local vehicles: { Vehicle } = {
 		maxSpeed = 60,
 		turnRate = 1.2,
 		passengerSeats = 2,
-		price = 9500000,
+		price = 14_000_000,
 	},
 }
 
 local tools: { Tool } = {
 	{ id = "hands", name = "มือเปล่า", digTime = 2.0, luck = 1, price = 0 },
 	{ id = "stick", name = "ไม้เขี่ย", digTime = 1.4, luck = 1.1, price = 50 },
-	{ id = "tongs", name = "คีม", digTime = 1.0, luck = 1.25, price = 600 },
+	{ id = "tongs", name = "คีม", digTime = 1.0, luck = 1.25, price = 4200 },
+	{ id = "hook", name = "ตะขอเหล็ก", digTime = 0.9, luck = 1.4, price = 190_000 },
+	{
+		id = "leatherGloves",
+		name = "ถุงมือหนังช่าง",
+		digTime = 0.8,
+		luck = 1.6,
+		price = 210_000,
+	},
+	{
+		id = "metalDetector",
+		name = "เครื่องตรวจโลหะ",
+		digTime = 0.7,
+		luck = 1.9,
+		price = 670_000,
+	},
+	{
+		id = "bigMagnet",
+		name = "แม่เหล็กยักษ์",
+		digTime = 0.6,
+		luck = 2.3,
+		price = 1_100_000,
+	},
 }
 
 local bags: { Bag } = {
 	{ id = "sack", name = "กระสอบป่าน", capacity = 5, price = 0 },
-	{ id = "bigSack", name = "กระสอบใหญ่", capacity = 10, price = 150 },
-	{ id = "giantSack", name = "กระสอบยักษ์", capacity = 20, price = 1500 },
+	{ id = "bigSack", name = "กระสอบใหญ่", capacity = 10, price = 16000 },
+	{ id = "giantSack", name = "กระสอบยักษ์", capacity = 20, price = 110_000 },
+	{ id = "doubleSack", name = "กระสอบปุ๋ยคู่", capacity = 30, price = 200_000 },
+	{ id = "backBasket", name = "ตะกร้าสะพายหลัง", capacity = 45, price = 600_000 },
+	{ id = "handCart", name = "รถเข็นมือ", capacity = 60, price = 910_000 },
 }
 
 local function indexOf<T>(list: { T & { id: string } }, id: string): number?

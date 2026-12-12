@@ -63,6 +63,9 @@ export type PlayerData = {
 	-- Events
 	EventItems: { [string]: boolean },
 	Settings: { [string]: boolean }, -- what the player turned off
+	-- Achievements
+	Stats: { [string]: number }, -- lifetime counters (Config/Achievements.STATS), missing = 0
+	Achievements: { [string]: boolean }, -- achievement ids done
 }
 
 local TEMPLATE: PlayerData = {
@@ -98,6 +101,8 @@ local TEMPLATE: PlayerData = {
 	ReferralRewardsDay = 0,
 	EventItems = {},
 	Settings = {},
+	Stats = {},
+	Achievements = {},
 }
 
 local PLAYTIME_TICK = 5

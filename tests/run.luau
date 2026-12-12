@@ -20,6 +20,7 @@ local suites = {
 	"TutorialTest",
 	"ShopTest",
 	"EventTest",
+	"AchievementLogicTest",
 	"BalanceTest",
 }
 

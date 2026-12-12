@@ -31,6 +31,7 @@ local VehicleService = require(script.Parent.VehicleService)
 local Analytics = require(script.Parent.Parent.Analytics)
 local Clock = require(script.Parent.Parent.Clock)
 local Net = require(script.Parent.Parent.Net)
+local PlayerEvents = require(script.Parent.Parent.PlayerEvents)
 
 local DAY_CHECK_SECONDS = 10
 local ACTION_COOLDOWN = 0.4
@@ -263,6 +264,7 @@ local function onClaimQuest(player: Player, index: unknown)
 	if allClaimed and not data.QuestBonusClaimed then
 		data.QuestBonusClaimed = true
 		data.Cash += reward
+		PlayerEvents.fire("stat", player, "questDays", 1)
 		message ..= " + โบนัสครบ 3 เควส ฿" .. NumberFormat.short(reward)
 	end
 	Analytics.earned(player, data.Cash - cashBefore, data.Cash, "TimedReward", "quest")

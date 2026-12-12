@@ -13,6 +13,7 @@ local CrewLogic = require(Shared.Social.CrewLogic)
 local Social = require(Shared.Config.Social)
 
 local Net = require(script.Parent.Parent.Net)
+local PlayerEvents = require(script.Parent.Parent.PlayerEvents)
 
 local ACTION_COOLDOWN = 0.4
 local TAG_NAME = "CrewTag"
@@ -130,6 +131,7 @@ local actions: { [string]: (Player, unknown) -> () } = {
 		local crew = CrewLogic.create(state, player.UserId, #Social.CREW_COLORS)
 		if crew then
 			publish(player)
+			PlayerEvents.fire("stat", player, "crews", 1)
 			Net.Notify:FireClient(
 				player,
 				"👥 ตั้งแก๊งแล้ว! ชวนเพื่อนในเซิร์ฟเข้ามาได้เลย",
