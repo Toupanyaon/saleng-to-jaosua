@@ -362,7 +362,7 @@ function DigFunController:Start()
 			end
 			toast(
 				string.format(
-					"🎰 ลุ้นใหญ่! คอมโบ %d · โชค x%g",
+					"🌟 ลุ้นใหญ่! คอมโบ %d · โชค x%g",
 					tonumber(a) or 0,
 					DigFun.COMBO_LUCK
 				),
