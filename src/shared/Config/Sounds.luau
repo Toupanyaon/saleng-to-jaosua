@@ -66,6 +66,17 @@ return {
 			tune(PLUCK, 0.09, 0.5, { 12, 16, 19, 24 }),
 			{ { PLUCK, 28, 0.42, 0.6 }, { PLUCK, 31, 0.42, 0.5 } } :: { Note }
 		),
+		-- R2: combo big roll, double dig and the small surprises.
+		combo = tune(PLUCK, 0, 0.25, { 19 }),
+		bigRoll = with({ { BOOM, 12, 0, 0.15 } :: Note }, tune(PLUCK, 0.06, 0.5, { 12, 16, 19, 24, 28, 31 })),
+		double = tune(PLUCK, 0.1, 0.45, { 16, 16, 21 }),
+		meow = tune(PLUCK, 0.07, 0.35, { 17, 20, 15 }),
+		flutter = {
+			{ RUSTLE, 8, 0, 1.5 },
+			{ RUSTLE, 10, 0.08, 1.5 },
+			{ RUSTLE, 12, 0.16, 1.2 },
+			{ RUSTLE, 9, 0.24, 1 },
+		},
 		stolen = tune(PLUCK, 0.12, 0.5, { 4, 1, -3 }),
 		error = tune(PLUCK, 0.1, 0.35, { -2, -7 }),
 

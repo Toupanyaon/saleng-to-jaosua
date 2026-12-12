@@ -18,6 +18,8 @@ local AchievementLogic = require("../src/shared/Achievements/AchievementLogic")
 local Achievements = require("../src/shared/Config/Achievements")
 local Buyers = require("../src/shared/Config/Buyers")
 local Daily = require("../src/shared/Config/Daily")
+local DigFun = require("../src/shared/Config/DigFun")
+local DigLogic = require("../src/shared/Dig/DigLogic")
 local Empire = require("../src/shared/Config/Empire")
 local Items = require("../src/shared/Config/Items")
 local LootTables = require("../src/shared/Config/LootTables")
@@ -264,7 +266,15 @@ function Progression.simulate(maxHours: number, overrides: Overrides?): { Event 
 			end
 		end
 		local each = Progression.workerIncomePerHour(level, unlocked) * Empire.WORKER_INTERVAL / 3600
-		local earned = items * best + workerItems * each
+		-- R2 extras: combo big rolls (the trip's digs run as one combo; loading keeps it), double
+		-- digs and surprises. Lucky piles are left out: reaching one depends on where it appears.
+		local bigRolls = math.floor((items - 1) / DigFun.COMBO_EVERY)
+		local bestBig = Progression.evPerDig(bestEntries, luck * DigFun.COMBO_LUCK, unlocked)
+		local pileAverage = DigLogic.averageValue(bestEntries, function(id)
+			return Items.byId[id].value
+		end)
+		local extra = DigLogic.expectedExtra(best, pileAverage, DigFun)
+		local earned = items * (best + extra) + bigRolls * (bestBig - best) + workerItems * each
 		cash += earned
 		local rare, epic, legendary = findChances(bestEntries, luck)
 		stats.digs += items

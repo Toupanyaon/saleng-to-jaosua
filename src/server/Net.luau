@@ -81,4 +81,6 @@ return {
 	SetSetting = event("SetSetting"),
 	-- Achievements: server -> client (achievementId, cash reward, new free title id or nil).
 	AchievementDone = event("AchievementDone"),
+	-- Server -> client: (kind, ...) for combo big rolls, double digs and surprises (R2).
+	DigBonus = event("DigBonus"),
 }

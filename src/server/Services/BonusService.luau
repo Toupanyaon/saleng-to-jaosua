@@ -99,6 +99,15 @@ function BonusService:Compute(player: Player, stat: Multipliers.Stat): number
 	return Multipliers.compute(BonusService:GetSources(player), stat)
 end
 
+-- The same, plus Sources that apply to one action only (a combo's big roll, a lucky pile).
+function BonusService:ComputeWith(player: Player, stat: Multipliers.Stat, extra: { Multipliers.Source }): number
+	local sources = BonusService:GetSources(player)
+	for _, source in extra do
+		table.insert(sources, source)
+	end
+	return Multipliers.compute(sources, stat)
+end
+
 -- How many items the player's bag holds, with the bigger-bag pass.
 function BonusService:BagCapacity(player: Player): number
 	local data = DataService:Get(player)

@@ -1,6 +1,7 @@
 --!strict
 -- Junk piles: digging, loot rolls (with luck and pity), old safes, pile charges, and the
--- garbage-truck event. Piles are any Part tagged "ScrapPile" with a PileType attribute.
+-- garbage-truck event, plus the R2 extras: combos, double digs, lucky piles and small surprises
+-- (Config/DigFun). Piles are any Part tagged "ScrapPile" with a PileType attribute.
 -- Digging uses a server-owned ProximityPrompt; the server re-checks distance and cooldown,
 -- because exploiters can fire prompts from anywhere.
 
@@ -11,8 +12,11 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local DigFun = require(Shared.Config.DigFun)
+local DigLogic = require(Shared.Dig.DigLogic)
 local Items = require(Shared.Config.Items)
 local LootTables = require(Shared.Config.LootTables)
+local Multipliers = require(Shared.Economy.Multipliers)
 local Upgrades = require(Shared.Config.Upgrades)
 local WeightedTable = require(Shared.Loot.WeightedTable)
 
@@ -21,7 +25,9 @@ local CargoService = require(script.Parent.CargoService)
 local DataService = require(script.Parent.DataService)
 local DailyService = require(script.Parent.DailyService)
 local EventService = require(script.Parent.EventService)
+local PlayerStateService = require(script.Parent.PlayerStateService)
 local ZoneService = require(script.Parent.ZoneService)
+local Analytics = require(script.Parent.Parent.Analytics)
 local Net = require(script.Parent.Parent.Net)
 local PlayerEvents = require(script.Parent.Parent.PlayerEvents)
 
@@ -45,10 +51,15 @@ type Pile = {
 	shownCanCollide: boolean,
 	prompt: ProximityPrompt,
 	isEvent: boolean,
+	luckyToken: number?, -- set while this pile is a lucky pile
 }
+
+type Combo = { count: number, last: number? }
 
 local piles: { [BasePart]: Pile } = {}
 local lastDig: { [Player]: number } = {}
+local combos: { [Player]: Combo } = {}
+local luckyToken = 0
 
 local rng = Random.new()
 local function rand(): number
@@ -63,8 +74,67 @@ local function updatePrompt(pile: Pile)
 	pile.prompt.Enabled = pile.charges > 0
 end
 
+local LUCKY_FX = "LuckyFx"
+
+-- Gold glow, sparkles and a sign that can be seen from far away, all named LUCKY_FX. Built on
+-- the server so every player sees the same lucky pile.
+local function setLucky(pile: Pile, token: number?)
+	pile.luckyToken = token
+	for _, child in pile.part:GetChildren() do
+		if child.Name == LUCKY_FX then
+			child:Destroy()
+		end
+	end
+	if not token then
+		return
+	end
+	local gold = Color3.fromRGB(255, 205, 60)
+	local highlight = Instance.new("Highlight")
+	highlight.Name = LUCKY_FX
+	highlight.FillColor = gold
+	highlight.FillTransparency = 0.45
+	highlight.OutlineColor = Color3.fromRGB(255, 240, 150)
+	highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	highlight.Parent = pile.part
+	local attachment = Instance.new("Attachment")
+	attachment.Name = LUCKY_FX
+	attachment.Position = Vector3.new(0, pile.part.Size.Y / 2, 0)
+	attachment.Parent = pile.part
+	local light = Instance.new("PointLight")
+	light.Color = gold
+	light.Range = 22
+	light.Brightness = 3
+	light.Parent = attachment
+	local sparkles = Instance.new("ParticleEmitter")
+	sparkles.Color = ColorSequence.new(gold)
+	sparkles.LightEmission = 0.8
+	sparkles.Rate = 12
+	sparkles.Speed = NumberRange.new(2, 5)
+	sparkles.SpreadAngle = Vector2.new(60, 60)
+	sparkles.Lifetime = NumberRange.new(1, 1.6)
+	sparkles.Size = NumberSequence.new(0.5, 0)
+	sparkles.Parent = attachment
+	local sign = Instance.new("BillboardGui")
+	sign.Name = LUCKY_FX
+	sign.Size = UDim2.fromOffset(200, 44)
+	sign.StudsOffset = Vector3.new(0, pile.part.Size.Y / 2 + 4, 0)
+	sign.AlwaysOnTop = true
+	sign.MaxDistance = 600
+	sign.Parent = pile.part
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.BuilderSansBold
+	label.TextScaled = true
+	label.TextColor3 = gold
+	label.TextStrokeTransparency = 0.3
+	label.Text = string.format("✨ กองนำโชค โชค x%g", DigFun.LUCKY_LUCK)
+	label.Parent = sign
+end
+
 -- An emptied pile disappears, then comes back full after respawnSeconds.
 local function deplete(pile: Pile)
+	setLucky(pile, nil)
 	pile.depleted = true
 	pile.part.Transparency = 1
 	pile.part.CanCollide = false
@@ -91,14 +161,22 @@ local function rootPart(player: Player): BasePart?
 	return nil
 end
 
-local function rollFind(player: Player, pile: Pile): (string, string?)
+-- `extra`: luck Sources for this dig only. `bonus`: the second item of a double dig, which
+-- leaves pity and the dig counters alone.
+local function rollFind(player: Player, pile: Pile, extra: { Multipliers.Source }, bonus: boolean): (string, string?)
 	local data = DataService:Get(player)
 	assert(data, "rollFind needs loaded data")
 	local entries = LootTables.piles[pile.pileType].entries
-	local luck = BonusService:Compute(player, "luck")
+	local luck = BonusService:ComputeWith(player, "luck", extra)
 
 	local entry
-	if data.TotalDigs == 0 then
+	if bonus then
+		entry = WeightedTable.pick(entries, rand, luck)
+		if entry.id == Items.SAFE_ID then
+			return entry.id, WeightedTable.pick(LootTables.safe, rand, luck).id
+		end
+		return entry.id, nil
+	elseif data.TotalDigs == 0 then
 		entry = { id = LootTables.FIRST_DIG_ITEM, weight = 1 }
 	else
 		local limit = if data.RaresFound == 0 then LootTables.EARLY_PITY_LIMIT else LootTables.PITY_LIMIT
@@ -119,15 +197,37 @@ local function rollFind(player: Player, pile: Pile): (string, string?)
 	return entry.id, nil
 end
 
+local function giveCash(player: Player, amount: number, sku: string)
+	local data = DataService:Get(player)
+	if not data or amount <= 0 then
+		return
+	end
+	data.Cash += amount
+	Analytics.earned(player, amount, data.Cash, "Gameplay", sku)
+	PlayerStateService:Refresh(player)
+end
+
 -- One dig's normal find: into the bag, shown, counted for quests, announced if legendary.
-local function findNormal(player: Player, pile: Pile)
-	local foundId, safeContentId = rollFind(player, pile)
+-- The second item of a double dig (`bonus`) is paid at the scrap shop's price if the bag is full.
+local function findNormal(player: Player, pile: Pile, extra: { Multipliers.Source }, bonus: boolean)
+	local foundId, safeContentId = rollFind(player, pile, extra, bonus)
 	local grantId = safeContentId or foundId
 	if safeContentId then
 		CargoService:MarkFound(player, foundId) -- the safe itself never enters the cargo
 	end
-	CargoService:AddToBag(player, grantId)
-	Net.LootFound:FireClient(player, foundId, safeContentId, pile.part.Position)
+	if bonus and CargoService:BagFreeSpace(player) <= 0 then
+		CargoService:MarkFound(player, grantId)
+		local price = CargoService:PriceAt(DigFun.DOUBLE_BUYER)(grantId) or Items.byId[grantId].value
+		local cash = math.floor(price * BonusService:Compute(player, "cash"))
+		giveCash(player, cash, "doubleDig")
+		Net.DigBonus:FireClient(player, "double", grantId, cash, pile.part.Position)
+	else
+		CargoService:AddToBag(player, grantId)
+		Net.LootFound:FireClient(player, foundId, safeContentId, pile.part.Position)
+		if bonus then
+			Net.DigBonus:FireClient(player, "double", grantId, 0, pile.part.Position)
+		end
+	end
 
 	local granted = Items.byId[grantId]
 	local rank = Items.RARITY_ORDER[granted.rarity]
@@ -189,6 +289,24 @@ local function onDig(player: Player, pile: Pile)
 	lastDig[player] = now
 	pile.charges -= 1
 
+	-- Combo: after every COMBO_EVERY-th dig in a row, the next one is a big roll.
+	local combo = combos[player] or { count = 0, last = nil }
+	combos[player] = combo
+	local isBig
+	combo.count, isBig = DigLogic.comboStep(combo.count, combo.last, now, DigFun.COMBO_WINDOW, DigFun.COMBO_EVERY)
+	combo.last = now
+	player:SetAttribute("Combo", combo.count)
+	player:SetAttribute("ComboUntil", Workspace:GetServerTimeNow() + DigFun.COMBO_WINDOW)
+	local extra: { Multipliers.Source } = {}
+	if isBig then
+		table.insert(extra, { id = "combo:big", stat = "luck", kind = "mult", value = DigFun.COMBO_LUCK })
+		Net.DigBonus:FireClient(player, "big", combo.count - 1, pile.part.Position)
+	end
+	if pile.luckyToken then
+		table.insert(extra, { id = "luckyPile", stat = "luck", kind = "mult", value = DigFun.LUCKY_LUCK })
+	end
+	local firstDig = data.TotalDigs == 0
+
 	-- Daily quest progress (digs only; steals don't count).
 	DailyService:Progress(player, "dig", 1)
 	if pile.pileType == LootTables.EVENT_PILE_TYPE then
@@ -201,7 +319,31 @@ local function onDig(player: Player, pile: Pile)
 		data.TotalDigs += 1
 		Net.LootFound:FireClient(player, eventItemId, nil, pile.part.Position)
 	else
-		findNormal(player, pile)
+		findNormal(player, pile, extra, false)
+		if not firstDig and DigLogic.roll(rand, DigFun.DOUBLE_CHANCE) then
+			task.delay(0.7, function()
+				if player.Parent == Players and DataService:Get(player) then
+					findNormal(player, pile, extra, true)
+				end
+			end)
+		end
+	end
+
+	-- A small surprise now and then: a stray cat with a coin, a crumpled note, or pigeons.
+	if not firstDig and DigLogic.roll(rand, DigFun.SURPRISE_CHANCE) then
+		local surprise = WeightedTable.pick(DigFun.surprises :: any, rand)
+		local base = 0
+		if surprise.id == "cat" then
+			base = DigFun.CAT_PILE_MULT
+				* DigLogic.averageValue(LootTables.piles[pile.pileType].entries, function(id)
+					return Items.byId[id].value
+				end)
+		elseif surprise.id == "banknote" then
+			base = DigFun.BANKNOTE_CASH
+		end
+		local cash = math.floor(base * BonusService:Compute(player, "cash"))
+		giveCash(player, cash, "surprise")
+		Net.DigBonus:FireClient(player, "surprise", surprise.id, cash, pile.part.Position)
 	end
 
 	if pile.charges > 0 then
@@ -332,6 +474,47 @@ function ScrapService:Start()
 
 	Players.PlayerRemoving:Connect(function(player)
 		lastDig[player] = nil
+		combos[player] = nil
+	end)
+
+	-- Loading the bag soon after a dig keeps the combo going.
+	PlayerEvents.on("load", function(player)
+		local combo = combos[player]
+		if not combo then
+			return
+		end
+		local kept = DigLogic.keepAlive(combo.last, os.clock(), DigFun.COMBO_WINDOW)
+		if kept ~= combo.last then
+			combo.last = kept
+			player:SetAttribute("ComboUntil", Workspace:GetServerTimeNow() + DigFun.COMBO_WINDOW)
+		end
+	end)
+
+	-- Lucky piles: one normal pile per zone glows gold for a while.
+	task.spawn(function()
+		local interval = if RunService:IsStudio() then DigFun.LUCKY_INTERVAL_STUDIO else DigFun.LUCKY_INTERVAL
+		while true do
+			task.wait(interval)
+			local groups: { [string]: { Pile } } = {}
+			for _, pile in piles do
+				if not pile.isEvent and not pile.depleted and pile.charges > 0 then
+					local zone = ZoneService:ZoneAt(pile.part.Position)
+					local key = if zone then zone.id else "none"
+					groups[key] = groups[key] or {}
+					table.insert(groups[key], pile)
+				end
+			end
+			luckyToken += 1
+			local token = luckyToken
+			for _, pile in DigLogic.pickPerGroup(groups, rand) do
+				setLucky(pile, token)
+				task.delay(DigFun.LUCKY_SECONDS, function()
+					if pile.luckyToken == token then
+						setLucky(pile, nil)
+					end
+				end)
+			end
+		end
 	end)
 
 	-- Charge regeneration.

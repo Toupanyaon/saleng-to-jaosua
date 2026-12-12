@@ -31,7 +31,7 @@ local levels: { Level } = {
 	{
 		level = 1,
 		name = "ลานรับซื้อของเก่า",
-		cost = 4_200_000,
+		cost = 4_600_000,
 		requiresVehicle = "tenWheeler",
 		maxWorkers = 1,
 		storage = 200,
@@ -42,7 +42,7 @@ local levels: { Level } = {
 	{
 		level = 2,
 		name = "โกดัง",
-		cost = 6_100_000,
+		cost = 6_700_000,
 		maxWorkers = 3,
 		storage = 1000,
 		factory = false,
@@ -52,7 +52,7 @@ local levels: { Level } = {
 	{
 		level = 3,
 		name = "โรงงานรีไซเคิล",
-		cost = 8_200_000,
+		cost = 9_000_000,
 		maxWorkers = 5,
 		storage = 3000,
 		factory = true,
@@ -62,7 +62,7 @@ local levels: { Level } = {
 	{
 		level = 4,
 		name = "โรงงานยักษ์",
-		cost = 13_000_000,
+		cost = 14_000_000,
 		requiresVehicle = "trailerTruck",
 		maxWorkers = 8,
 		storage = 5000,
@@ -74,7 +74,7 @@ local levels: { Level } = {
 		-- The end of version 1: building this plays the ending.
 		level = 5,
 		name = "ตึกเจ้าสัว",
-		cost = 15_000_000,
+		cost = 17_000_000,
 		requiresVehicle = "jaosuaTruck",
 		maxWorkers = 10,
 		storage = 8000,
