@@ -77,7 +77,7 @@ local function showDetail(itemId: string?, inBag: number, onVehicle: number)
 	Window.line(detail, item.name, { color = color, size = 22 })
 	Window.line(
 		detail,
-		string.format("%s  ·  🎒 %d  🛻 %d", Items.RARITY_NAME[item.rarity], inBag, onVehicle),
+		string.format("%s  ·  🎒 %d  🚚 %d", Items.RARITY_NAME[item.rarity], inBag, onVehicle),
 		{ color = color, size = 16, bold = false }
 	)
 	Window.line(
@@ -135,7 +135,7 @@ local function refresh()
 	for i, itemId in ids do
 		local tile = ItemTile.create(Items.byId[itemId], {
 			count = counts[itemId],
-			footer = string.format("🎒%d  🛻%d", bag[itemId] or 0, vehicle[itemId] or 0),
+			footer = string.format("🎒%d  🚚%d", bag[itemId] or 0, vehicle[itemId] or 0),
 			selected = itemId == selectedId,
 			order = i,
 		}, grid)
@@ -146,7 +146,7 @@ local function refresh()
 	end
 
 	window.title.Text = string.format(
-		"🎒 กระสอบ %d/%d   🛻 บนรถ %d/%d",
+		"🎒 กระสอบ %d/%d   🚚 บนรถ %d/%d",
 		numberAttr("BagCount"),
 		numberAttr("BagCapacity"),
 		numberAttr("CargoCount"),

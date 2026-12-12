@@ -166,7 +166,7 @@ local function refresh()
 	bagLabel.TextColor3 = if bagCap > 0 and bagCount >= bagCap then Theme.danger else Theme.white
 
 	local carCount, carCap = attr("CargoCount", 0), attr("CargoCapacity", 0)
-	vehicleLabel.Text = string.format("🛻 บนรถ %d/%d", carCount, carCap)
+	vehicleLabel.Text = string.format("🚚 บนรถ %d/%d", carCount, carCap)
 	vehicleLabel.TextColor3 = if carCap > 0 and carCount >= carCap then Theme.danger else Theme.white
 
 	local vehicle = Upgrades.vehicle(attr("VehicleId", ""))
@@ -255,12 +255,8 @@ local function tick()
 		local hot = Prices.hotItem(buyerId)
 		local item = hot and Items.byId[hot]
 		if item then
-			tickerLabel.Text = string.format(
-				"🔥 ราคาวันนี้ %s: %s +%d%%",
-				Buyers.byId[buyerId].name,
-				item.name,
-				Prices.HOT_PERCENT
-			)
+			tickerLabel.Text =
+				string.format("🔥 %s +%d%% · %s", item.name, Prices.HOT_PERCENT, Buyers.byId[buyerId].name)
 			return
 		end
 	end
@@ -402,10 +398,15 @@ function HudController:Init()
 	)
 	local tickerPanel = LeftColumn.add(34, 2)
 	Theme.panel(tickerPanel, Theme.redDeep)
-	tickerLabel = Theme.label(
-		{ Size = UDim2.new(1, -16, 1, -8), Position = UDim2.fromOffset(8, 4), TextColor3 = Theme.goldLight },
-		tickerPanel
-	)
+	-- One line at a fixed size: TextScaled wraps long shop and item names onto two tiny lines.
+	tickerLabel = Theme.label({
+		Size = UDim2.new(1, -16, 1, -8),
+		Position = UDim2.fromOffset(8, 4),
+		TextColor3 = Theme.goldLight,
+		TextScaled = false,
+		TextSize = 18,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, tickerPanel)
 
 	local garageButton = BottomBar.add("⬆️", "อัปเกรด", 1)
 	buttons.garage = garageButton
@@ -413,7 +414,7 @@ function HudController:Init()
 	garageButton.Activated:Connect(function()
 		garage.Visible = not garage.Visible
 	end)
-	local summonButton = BottomBar.add("🛻", "เรียกรถ", 4)
+	local summonButton = BottomBar.add("🚚", "เรียกรถ", 4)
 	buttons.summon = summonButton
 	summonButton.Activated:Connect(function()
 		SummonVehicle:FireServer()

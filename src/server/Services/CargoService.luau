@@ -74,6 +74,8 @@ function CargoService:MarkFound(player: Player, itemId: string)
 		return
 	end
 	data.Index[itemId] = true
+	-- Some callers (paid safes, empire machines) change nothing else, so publish the book here.
+	PlayerStateService:Refresh(player)
 	Net.Notify:FireClient(
 		player,
 		string.format(

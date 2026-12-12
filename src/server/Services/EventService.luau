@@ -178,8 +178,9 @@ local function refresh()
 	local folder = Instance.new("Folder")
 	folder.Name = "EventDecorations"
 	for _, zone in CollectionService:GetTagged(SAFE_ZONE_TAG) do
-		-- Only in the community, the zone everyone starts in.
-		if zone:IsA("BasePart") and not ZoneService:ZoneAt(zone.Position) then
+		-- Only the community's own safe zone, where everyone starts: not the empire plots' safe
+		-- zones (eight more rings of flags, about 900 extra parts on every phone).
+		if zone:IsA("BasePart") and zone.Name ~= "PlotSafeZone" and not ZoneService:ZoneAt(zone.Position) then
 			decorate(zone, event, folder)
 		end
 	end

@@ -176,6 +176,17 @@ local function rootPart(player: Player): BasePart?
 	return if root and root:IsA("BasePart") then root else nil
 end
 
+-- Seats a character. Sitting welds the character to the seat at once; on a light vehicle (the
+-- pedal saleng) the weld swung the vehicle round to the way the character faced, so line the
+-- character up with the seat first.
+local function sitOn(seat: Seat | VehicleSeat, humanoid: Humanoid)
+	local character = humanoid.Parent
+	if character and character:IsA("Model") then
+		character:PivotTo(seat.CFrame * CFrame.new(0, humanoid.HipHeight + seat.Size.Y / 2 + 1, 0))
+	end
+	seat:Sit(humanoid)
+end
+
 local function ownerInReach(player: Player, model: Model): boolean
 	local root = rootPart(player)
 	return vehicles[player] == model
@@ -254,7 +265,7 @@ local function addPrompts(player: Player, model: Model)
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		if humanoid and humanoid.Health > 0 and not seat.Occupant then
-			seat:Sit(humanoid)
+			sitOn(seat, humanoid)
 		end
 	end)
 
@@ -376,7 +387,7 @@ local function addFriendPrompts(owner: Player, model: Model)
 		end
 		for _, seat in seats do
 			if not seat.Occupant then
-				seat:Sit(humanoid)
+				sitOn(seat, humanoid)
 				return
 			end
 		end
@@ -543,7 +554,7 @@ local function onSummon(player: Player)
 	end
 	lastSummon[player] = now
 	if spawnVehicle(player, nil) then
-		Net.Notify:FireClient(player, "🛻 รถมาแล้ว! กด E ที่รถเพื่อขับ")
+		Net.Notify:FireClient(player, "🚚 รถมาแล้ว! กด E ที่รถเพื่อขับ")
 	end
 end
 

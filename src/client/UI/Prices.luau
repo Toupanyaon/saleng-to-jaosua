@@ -20,15 +20,22 @@ function Prices.today(): number
 	return if type(day) == "number" then day else 0
 end
 
--- Price per item before player bonuses, or nil if the shop refuses it.
-function Prices.unit(buyerId: string, itemId: string): number?
+-- Price per item before player bonuses and before rounding, or nil if the shop refuses it. The
+-- server adds these up and rounds down once per sale, so sale totals must be built from this.
+function Prices.exact(buyerId: string, itemId: string): number?
 	local buyer = Buyers.byId[buyerId]
 	local item = Items.byId[itemId]
 	if not buyer or not item then
 		return nil
 	end
 	local factor = DailyLogic.buyerFactor(Prices.today(), buyerId, buyer.prices, itemId, Items.isFixedPrice, Daily)
-	return if factor then math.floor(item.value * factor) else nil
+	return if factor then item.value * factor else nil
+end
+
+-- Price per item as shown on a tag (rounded down).
+function Prices.unit(buyerId: string, itemId: string): number?
+	local exact = Prices.exact(buyerId, itemId)
+	return if exact then math.floor(exact) else nil
 end
 
 local function accepted(buyerId: string): { string }

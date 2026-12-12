@@ -65,6 +65,12 @@ local function unitPrice(itemId: string): number?
 	return if currentBuyerId then Prices.unit(currentBuyerId, itemId) else nil
 end
 
+-- What the server pays for `count` of an item before bonuses: it rounds the sale total, not each item.
+local function saleTotal(itemId: string, count: number): number
+	local exact = if currentBuyerId then Prices.exact(currentBuyerId, itemId) else nil
+	return if exact then exact * count else 0
+end
+
 local function refresh()
 	if not window.frame.Visible then
 		return
@@ -80,7 +86,7 @@ local function refresh()
 		local price = unitPrice(itemId)
 		local count = have[itemId]
 		if price then
-			sellAllTotal += price * count
+			sellAllTotal += saleTotal(itemId, count)
 			sellAllCount += count
 		end
 		local tile = ItemTile.create(Items.byId[itemId], {
@@ -114,11 +120,11 @@ local function refresh()
 		local item = Items.byId[selectedId]
 		local owned = have[selectedId]
 		quantity = math.clamp(quantity, 1, owned)
-		local price = unitPrice(selectedId) or 0
 		selectedLabel.Text = string.format("%s %s", item.icon, item.name)
 		selectedLabel.TextColor3 = ItemTile.rarityColor(item.rarity)
 		qtyLabel.Text = string.format("%d / %d", quantity, owned)
-		sellButton.Text = string.format("ขาย ฿%s", NumberFormat.short(price * quantity))
+		sellButton.Text =
+			string.format("ขาย ฿%s", NumberFormat.short(math.floor(saleTotal(selectedId, quantity))))
 		Theme.paintButton(sellButton, "success")
 	else
 		selectedLabel.Text = "เลือกของที่จะขาย"
@@ -135,7 +141,7 @@ local function refresh()
 		then string.format(
 			"ขายทุกอย่างที่ร้านรับ (%d ชิ้น ฿%s)",
 			sellAllCount,
-			NumberFormat.short(sellAllTotal)
+			NumberFormat.short(math.floor(sellAllTotal))
 		)
 		else "ร้านนี้ไม่รับของที่คุณมี"
 	Theme.paintButton(sellAllButton, if sellAllCount > 0 then "gold" else "disabled")

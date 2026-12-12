@@ -26,12 +26,32 @@ local VOLUME_TAG = "ZoneVolume"
 local GATE_TAG = "ZoneGate"
 local GATE_PROMPT_RANGE = 12
 local UNLOCK_COOLDOWN = 1
+local GATE_REACH_SLACK = 8 -- extra studs allowed over the prompt range for movement lag
 
 local ZoneService = {}
 
 local lastSafe: { [Player]: CFrame } = {}
 local lastUnlock: { [Player]: number } = {}
 local warned: { [Player]: number } = {}
+
+-- Whether the player stands at one of this zone's gates (the unlock window opens from there).
+local function atGate(player: Player, zoneId: string): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		return false
+	end
+	for _, gate in CollectionService:GetTagged(GATE_TAG) do
+		if
+			gate:IsA("BasePart")
+			and gate:GetAttribute("ZoneId") == zoneId
+			and (gate.Position - root.Position).Magnitude <= GATE_PROMPT_RANGE + GATE_REACH_SLACK
+		then
+			return true
+		end
+	end
+	return false
+end
 
 local function tierOf(vehicleId: string): number?
 	for i, vehicle in Upgrades.vehicles do
@@ -101,7 +121,7 @@ local function onUnlockZone(player: Player, zoneId: unknown)
 	lastUnlock[player] = now
 	local data = DataService:Get(player)
 	local zone = Zones.byId[zoneId]
-	if not data or not zone then
+	if not data or not zone or not atGate(player, zone.id) then
 		return
 	end
 	local blocker = ZoneLogic.blocker(zone, data.UnlockedZones, data.Vehicle, data.Cash, tierOf)

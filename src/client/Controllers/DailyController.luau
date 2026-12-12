@@ -40,7 +40,7 @@ type QuestView = {
 local DailyController = {}
 
 local questWindow: Window.Window
-local questList: Frame
+local questList: ScrollingFrame
 local questFooter: TextLabel
 local dailyButton: TextButton
 local dot: Frame
@@ -88,7 +88,7 @@ local function renderQuests()
 		claimable = claimable or (done and not quest.claimed)
 
 		local row = Instance.new("Frame")
-		row.Size = UDim2.new(1, 0, 0, 92)
+		row.Size = UDim2.new(1, -10, 0, 92) -- room for the scroll bar
 		row.LayoutOrder = i
 		row.Parent = questList
 		Theme.panel(row, Theme.redDark)
@@ -243,9 +243,15 @@ function DailyController:Init()
 	dailyButton.Visible = false
 	questWindow.title.Size = UDim2.new(1, -250, 0, 38)
 
-	questList = Instance.new("Frame")
+	-- Scrolls on short screens (landscape phones) so the rows never run under the footer.
+	questList = Instance.new("ScrollingFrame")
 	questList.BackgroundTransparency = 1
+	questList.BorderSizePixel = 0
 	questList.Size = UDim2.new(1, 0, 1, -36)
+	questList.ScrollBarThickness = 6
+	questList.ScrollBarImageColor3 = Theme.gold
+	questList.CanvasSize = UDim2.new()
+	questList.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	questList.Parent = questWindow.body
 	local layout = Instance.new("UIListLayout")
 	layout.Padding = UDim.new(0, 8)

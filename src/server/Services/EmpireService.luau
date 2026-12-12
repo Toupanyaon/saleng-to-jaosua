@@ -173,7 +173,7 @@ local function loadVehicle(player: Player, bay: BasePart)
 		return
 	end
 	if VehicleService:DistanceTo(player, bay.Position) > Empire.LOAD_RANGE then
-		Net.Notify:FireClient(player, "🛻 จอดรถใกล้ลานโหลดของก่อน")
+		Net.Notify:FireClient(player, "🚚 จอดรถใกล้ลานโหลดของก่อน")
 		return
 	end
 	local moved = EmpireLogic.withdraw(
@@ -216,7 +216,7 @@ local function storeItems(player: Player, bay: BasePart)
 		moved += EmpireLogic.deposit(data.Cargo, data.Empire.Storage, capacity)
 	end
 	if moved == 0 then
-		Net.Notify:FireClient(player, "🛻 จอดรถใกล้ลานโหลดของก่อน")
+		Net.Notify:FireClient(player, "🚚 จอดรถใกล้ลานโหลดของก่อน")
 		return
 	end
 	Net.Notify:FireClient(player, string.format("📥 เทเข้าโกดัง %d ชิ้น", moved))
@@ -273,7 +273,7 @@ local function rebuild(player: Player)
 			-- Parked along the pad, so the long trucks fit.
 			local at = origin * EmpireBuilder.PAD * CFrame.Angles(0, math.pi / 2, 0)
 			if VehicleService:SummonAt(player, at) then
-				Net.Notify:FireClient(player, "🛻 รถมาแล้ว!")
+				Net.Notify:FireClient(player, "🚚 รถมาแล้ว!")
 			end
 		end
 	)
