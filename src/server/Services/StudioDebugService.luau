@@ -3,13 +3,17 @@
 -- and run in the command bar, e.g.:
 --   game.Players:GetPlayers()[1]:SetAttribute("DebugCash", 100000000)
 --   game.Players:GetPlayers()[1]:SetAttribute("DebugVehicle", "jaosuaTruck")
+--   game.Players:GetPlayers()[1]:SetAttribute("DebugGiveItem", "can:5")   -- into the bag
 -- Live servers never listen to these.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Items = require(ReplicatedStorage:WaitForChild("Shared").Config.Items)
 local Upgrades = require(ReplicatedStorage:WaitForChild("Shared").Config.Upgrades)
+
+local CargoService = require(script.Parent.CargoService)
 
 local DataService = require(script.Parent.DataService)
 local PlayerStateService = require(script.Parent.PlayerStateService)
@@ -33,6 +37,20 @@ local function watch(player: Player)
 		if data and type(id) == "string" and Upgrades.vehicle(id).id == id then
 			data.Vehicle = id
 			VehicleService:Rebuild(player)
+			PlayerStateService:Refresh(player)
+		end
+	end)
+	player:GetAttributeChangedSignal("DebugGiveItem"):Connect(function()
+		local spec = player:GetAttribute("DebugGiveItem")
+		player:SetAttribute("DebugGiveItem", nil)
+		if type(spec) ~= "string" then
+			return
+		end
+		local id, count = string.match(spec, "^(%w+):(%d+)$")
+		if id and Items.byId[id] then
+			for _ = 1, tonumber(count) or 1 do
+				CargoService:AddToBag(player, id)
+			end
 			PlayerStateService:Refresh(player)
 		end
 	end)

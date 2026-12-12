@@ -9,6 +9,9 @@ export type Buyer = {
 	id: string,
 	name: string,
 	prices: { [string]: number },
+	-- Prices set while the game runs (the dealer van event): exact factors, no daily change.
+	-- Not in `order`, so it is never "the best shop" for an item.
+	live: boolean?,
 }
 
 local byId: { [string]: Buyer } = {
@@ -33,6 +36,12 @@ local byId: { [string]: Buyer } = {
 			aluminumPot = 1,
 			oldTiffin = 0.5,
 		},
+	},
+	dealerVan = {
+		id = "dealerVan",
+		name = "🚐 เซียนเหมาของ",
+		prices = {}, -- filled by ServerEventService (server) and from Workspace "DealerPrices" (client)
+		live = true,
 	},
 	repairShop = {
 		id = "repairShop",

@@ -43,9 +43,25 @@ local function priceAt(buyerId: string): (string) -> number?
 		if not buyer or not item then
 			return nil
 		end
-		local factor = DailyLogic.buyerFactor(today, buyerId, buyer.prices, itemId, Items.isFixedPrice, Daily)
+		local factor = if buyer.live
+			then buyer.prices[itemId]
+			else DailyLogic.buyerFactor(today, buyerId, buyer.prices, itemId, Items.isFixedPrice, Daily)
 		return if factor then item.value * factor else nil
 	end
+end
+
+-- The best price factor any regular shop pays for this item today, or nil if none buys it.
+function CargoService:BestFactorToday(itemId: string): number?
+	local today = Clock.today()
+	local best: number? = nil
+	for _, buyerId in Buyers.order do
+		local buyer = Buyers.byId[buyerId]
+		local factor = DailyLogic.buyerFactor(today, buyerId, buyer.prices, itemId, Items.isFixedPrice, Daily)
+		if factor and (best == nil or factor > best) then
+			best = factor
+		end
+	end
+	return best
 end
 
 -- The same, for other services that sell things (the empire's yard).

@@ -172,7 +172,5 @@ return {
 	EARLY_PITY_LIMIT = 25, -- same, until the player has found their first Rare+
 
 	EVENT_PILE_TYPE = "truck",
-	EVENT_INTERVAL = 600, -- seconds between garbage-truck events
-	EVENT_INTERVAL_STUDIO = 120,
 	EVENT_LIFETIME = 180, -- seconds before an untouched event pile disappears
 }

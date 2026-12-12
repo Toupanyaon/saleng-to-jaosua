@@ -530,17 +530,15 @@ function ScrapService:Start()
 			end
 		end
 	end)
+end
 
-	-- Garbage-truck event.
-	task.spawn(function()
-		local interval = if RunService:IsStudio() then LootTables.EVENT_INTERVAL_STUDIO else LootTables.EVENT_INTERVAL
-		while true do
-			task.wait(interval)
-			if #Players:GetPlayers() > 0 then
-				spawnGarbageTruckPile()
-			end
-		end
-	end)
+-- Server events (ServerEventService picks which one runs).
+function ScrapService:SpawnTruckEvent()
+	spawnGarbageTruckPile()
+end
+
+function ScrapService:EventSpawnPosition(): Vector3
+	return eventSpawnPosition()
 end
 
 return ScrapService

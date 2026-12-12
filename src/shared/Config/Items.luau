@@ -13,6 +13,7 @@ export type ItemDef = {
 	imageId: string?, -- rbxassetid://... once uploaded; the UI prefers it over the emoji
 	fixedPrice: boolean?, -- factory and event goods: no daily price changes
 	factory: boolean?, -- made in the empire factory; sold only at the factory buyer
+	category: string?, -- set for every item below (Config/ServerEvents CATEGORY_NAMES)
 }
 
 local byId: { [string]: ItemDef } = {}
@@ -67,6 +68,48 @@ add("plasticPellets", "เม็ดพลาสติกรีไซเคิล
 for _, factoryId in { "copperCoil", "repairedFan", "aluminumBlock", "plasticPellets" } do
 	byId[factoryId].fixedPrice = true
 	byId[factoryId].factory = true
+end
+
+-- What kind of thing each item is (the dealer van buys one kind; see Config/ServerEvents).
+local CATEGORY: { [string]: string } = {
+	plasticBottle = "general",
+	can = "metal",
+	newspaper = "general",
+	cardboard = "general",
+	glassBottle = "general",
+	copperWire = "metal",
+	steelBar = "metal",
+	carBattery = "electronics",
+	oldFan = "electronics",
+	oldBicycle = "metal",
+	crtTv = "electronics",
+	antiqueClock = "antique",
+	celadonVase = "antique",
+	goldNecklace = "valuable",
+	oldSafe = "valuable",
+	emptyPaper = "general",
+	oldBanknotes = "valuable",
+	goldBar = "valuable",
+	plasticStool = "general",
+	aluminumPot = "metal",
+	neonSign = "electronics",
+	arcadeCabinet = "electronics",
+	brassNoodlePot = "antique",
+	jukebox = "antique",
+	oldTiffin = "metal",
+	woodenWindow = "antique",
+	brassLamp = "antique",
+	foodCabinet = "antique",
+	teakChest = "antique",
+	lacquerCabinet = "antique",
+	copperCoil = "metal",
+	repairedFan = "electronics",
+	aluminumBlock = "metal",
+	plasticPellets = "general",
+}
+for itemId, category in CATEGORY do
+	assert(byId[itemId], "category for unknown item " .. itemId)
+	byId[itemId].category = category
 end
 
 -- Uploaded pictures (see art/README.md). Paste the number from Asset Manager > Copy ID.

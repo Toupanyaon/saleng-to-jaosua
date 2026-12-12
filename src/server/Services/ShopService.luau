@@ -181,7 +181,9 @@ local function fillPriceBoard(shop: BasePart, buyerId: string)
 	local rows = {}
 	for itemId in buyer.prices do
 		local item = Items.byId[itemId]
-		local factor = DailyLogic.buyerFactor(today, buyerId, buyer.prices, itemId, Items.isFixedPrice, Daily)
+		local factor = if buyer.live
+			then buyer.prices[itemId]
+			else DailyLogic.buyerFactor(today, buyerId, buyer.prices, itemId, Items.isFixedPrice, Daily)
 		if item and factor then
 			table.insert(
 				rows,

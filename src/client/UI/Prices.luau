@@ -12,6 +12,8 @@ local Buyers = require(Config:WaitForChild("Buyers"))
 local Daily = require(Config:WaitForChild("Daily"))
 local DailyLogic = require(Shared:WaitForChild("Daily"):WaitForChild("DailyLogic"))
 local Items = require(Config:WaitForChild("Items"))
+local ServerEventLogic = require(Shared:WaitForChild("Events"):WaitForChild("ServerEventLogic"))
+local ServerEvents = require(Config:WaitForChild("ServerEvents"))
 
 local Prices = {}
 
@@ -28,8 +30,33 @@ function Prices.exact(buyerId: string, itemId: string): number?
 	if not buyer or not item then
 		return nil
 	end
-	local factor = DailyLogic.buyerFactor(Prices.today(), buyerId, buyer.prices, itemId, Items.isFixedPrice, Daily)
+	local factor = if buyer.live
+		then Prices.dealerFactors()[itemId]
+		else DailyLogic.buyerFactor(Prices.today(), buyerId, buyer.prices, itemId, Items.isFixedPrice, Daily)
 	return if factor then item.value * factor else nil
+end
+
+-- The best factor any regular shop pays for this item today (no player bonuses).
+local function bestFactor(itemId: string): number?
+	local best: number? = nil
+	for _, buyerId in Buyers.order do
+		local buyer = Buyers.byId[buyerId]
+		local factor = DailyLogic.buyerFactor(Prices.today(), buyerId, buyer.prices, itemId, Items.isFixedPrice, Daily)
+		if factor and (best == nil or factor > best) then
+			best = factor
+		end
+	end
+	return best
+end
+
+-- The dealer van's factors right now: the same rule the server uses (ServerEventLogic), from the
+-- category it publishes (Workspace "DealerCategory").
+function Prices.dealerFactors(): { [string]: number }
+	local category = Workspace:GetAttribute("DealerCategory")
+	if type(category) ~= "string" then
+		return {}
+	end
+	return ServerEventLogic.dealerPrices(category, Items.byId, bestFactor, ServerEvents.DEALER_MULT)
 end
 
 -- Price per item as shown on a tag (rounded down).
@@ -50,6 +77,9 @@ local function accepted(buyerId: string): { string }
 end
 
 function Prices.hotItem(buyerId: string): string?
+	if Buyers.byId[buyerId].live then
+		return nil
+	end
 	return DailyLogic.hotItem(Prices.today(), buyerId, accepted(buyerId))
 end
 

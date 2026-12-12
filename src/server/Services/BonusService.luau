@@ -12,6 +12,8 @@ local DevProducts = require(Shared.Config.DevProducts)
 local GamePasses = require(Shared.Config.GamePasses)
 local Multipliers = require(Shared.Economy.Multipliers)
 local Daily = require(Shared.Config.Daily)
+local ServerEventLogic = require(Shared.Events.ServerEventLogic)
+local ServerEvents = require(Shared.Config.ServerEvents)
 local Social = require(Shared.Config.Social)
 local SocialLogic = require(Shared.Social.SocialLogic)
 local Upgrades = require(Shared.Config.Upgrades)
@@ -87,6 +89,9 @@ function BonusService:GetSources(player: Player): { Multipliers.Source }
 			sources,
 			{ id = "serverBoost", stat = "luck", kind = "mult", value = DevProducts.SERVER_BOOST_LUCK }
 		)
+	end
+	if ServerEventLogic.active(Workspace:GetAttribute("RainEndsAt"), Workspace:GetServerTimeNow()) then
+		table.insert(sources, { id = "rain", stat = "luck", kind = "mult", value = ServerEvents.RAIN_LUCK })
 	end
 	local friends = SocialLogic.friendBonus(FriendService:Count(player), Social.FRIEND_BONUS, Social.FRIEND_BONUS_MAX)
 	if friends > 0 then

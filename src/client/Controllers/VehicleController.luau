@@ -5,7 +5,13 @@
 -- never tip over. Input comes from the VehicleSeat (keyboard, thumbstick, gamepad).
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local ServerEventLogic = require(Shared:WaitForChild("Events"):WaitForChild("ServerEventLogic"))
+local ServerEvents = require(Shared:WaitForChild("Config"):WaitForChild("ServerEvents"))
 
 local player = Players.LocalPlayer
 
@@ -73,6 +79,9 @@ local function step(dt: number)
 	local turnRate = model:GetAttribute("TurnRate")
 	if type(maxSpeed) ~= "number" or type(turnRate) ~= "number" then
 		return
+	end
+	if ServerEventLogic.active(Workspace:GetAttribute("RainEndsAt"), Workspace:GetServerTimeNow()) then
+		maxSpeed *= ServerEvents.RAIN_SPEED -- the downpour slows every vehicle
 	end
 
 	local frozen = os.clock() < frozenUntil
