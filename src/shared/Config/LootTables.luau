@@ -130,25 +130,6 @@ local piles: { [string]: PileDef } = {
 	},
 }
 
--- A pile's drops without its legendary prizes, scaled back up to 100.
-local JACKPOTS = { goldNecklace = true, oldSafe = true, jukebox = true, lacquerCabinet = true }
-
-local function withoutJackpots(entries: { Entry }): { Entry }
-	local total = 0
-	for _, entry in entries do
-		if not JACKPOTS[entry.id] then
-			total += entry.weight
-		end
-	end
-	local kept: { Entry } = {}
-	for _, entry in entries do
-		if not JACKPOTS[entry.id] then
-			table.insert(kept, { id = entry.id, weight = entry.weight * 100 / total, luckScaled = entry.luckScaled })
-		end
-	end
-	return kept
-end
-
 return {
 	piles = piles,
 
@@ -167,14 +148,6 @@ return {
 		{ id = "oldBanknotes", weight = 35, luckScaled = true },
 		{ id = "goldBar", weight = 5, luckScaled = true },
 	} :: { Entry },
-
-	-- What empire workers bring, by Config/Empire workerLoot. No pity, not added to the collection
-	-- book, never announced.
-	workers = {
-		household = withoutJackpots(piles.household.entries),
-		market = withoutJackpots(piles.market.entries),
-		electronics = withoutJackpots(piles.electronics.entries),
-	} :: { [string]: { Entry } },
 
 	FIRST_DIG_ITEM = "copperWire", -- a player's first dig ever
 	PITY_LIMIT = 150, -- digs without a luckScaled drop before one is guaranteed

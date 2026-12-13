@@ -62,6 +62,9 @@ return {
 	EmpireOffline = event("EmpireOffline"),
 	EmpireBuilt = event("EmpireBuilt"),
 	EmpireEnding = event("EmpireEnding"),
+	-- R3 worker house (HouseService)
+	OpenHouse = event("OpenHouse"),
+	HouseAction = event("HouseAction"),
 	-- Friends: client asks for a crew action ("create" | "invite" userId | "accept" crewId |
 	-- "decline" | "leave" | "kick" userId); server shows an invite (crewId, inviter's name);
 	-- client chooses who may ride their vehicle (true = anyone, false = crew and friends).

@@ -150,6 +150,12 @@ local function paintOf(data: DataService.PlayerData): VehicleBuilder.Paint
 	return { color = Color3.fromRGB(rgb[1], rgb[2], rgb[3]) }
 end
 
+-- The color of the player's vehicle (their workers wear it).
+function VehicleService:PaintColor(player: Player): Color3
+	local data = DataService:Get(player)
+	return if data then paintOf(data).color else Color3.fromRGB(190, 35, 40)
+end
+
 local function updatePile(player: Player, data: DataService.PlayerData)
 	local model = VehicleService:Get(player)
 	if not model then

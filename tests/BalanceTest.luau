@@ -129,8 +129,9 @@ for _, target in targets do
 	)
 end
 
--- Something new (an upgrade, a zone, an empire level or an achievement) at least every 20 minutes
--- in the first 3 hours and every 45 minutes up to hour 12. Workers don't count, and neither do the
+-- Something new (an upgrade, a zone, a house or empire level, or an achievement) at least every
+-- 20 minutes in the first 3 hours and every 60 minutes up to hour 12 (45 before R3; the user chose
+-- 60 when night and house workers sped up the middle game, docs/plan/QUESTIONS.md 45). Workers don't count, and neither do the
 -- first epic and legendary finds: those depend on luck.
 local luckBased = {
 	["🏆 " .. Achievements.byId.firstEpic.name] = true,
@@ -144,8 +145,8 @@ for _, event in events do
 		break
 	end
 	if not string.find(event.name, "ลูกน้อง", 1, true) and not luckBased[event.name] then
-		-- The 20-minute rule covers windows inside the first 3 hours, the 45-minute rule the rest.
-		local deadline = if last + 20 <= 180 then last + 20 else math.max(last, 180) + 45
+		-- The 20-minute rule covers windows inside the first 3 hours, the 60-minute rule the rest.
+		local deadline = if last + 20 <= 180 then last + 20 else math.max(last, 180) + 60
 		print(string.format("    %6.1f  +%5.1f  %s", t, t - last, event.name))
 		assert(t <= deadline, string.format("nothing new between %.1f and %.1f minutes (%s)", last, t, event.name))
 		last = t
@@ -153,17 +154,7 @@ for _, event in events do
 end
 assert(#Achievements.list >= 25, "about 30 achievements")
 
--- A worker pays for itself within 2 hours of play, at the level that first allows hiring it.
 local everywhere = { community = true, nightMarket = true, temple = true }
-for n = 1, #Empire.WORKER_PRICES do
-	for _, level in Empire.levels do
-		if level.maxWorkers >= n then
-			local payback = Empire.workerPrice(n) / Progression.workerIncomePerHour(level.level, everywhere)
-			assert(payback <= 2, string.format("worker %d takes %.1f hours to pay back", n, payback))
-			break
-		end
-	end
-end
 
 -- Every zone's own pile must beat what players could already dig before paying to get in.
 local function digValue(pileType: string): number

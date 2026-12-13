@@ -1,14 +1,13 @@
 --!strict
--- The empire on the client: the window opened at the plot's board (level, workers, storage,
--- recycling machine), the welcome-back window, the construction and ending moments, and walking
--- the workers around. Display only: every button sends a request the server re-checks.
+-- The empire on the client: the window opened at the plot's board (level, storage, recycling
+-- machine), the welcome-back window (worker finds while away), and the construction and ending
+-- moments. Workers live in the house since R3 (HouseController). Display only: every button sends
+-- a request the server re-checks.
 
-local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
@@ -34,10 +33,10 @@ local Sfx = require(UI:WaitForChild("Sfx"))
 local Theme = require(UI:WaitForChild("Theme"))
 local Window = require(UI:WaitForChild("Window"))
 
+local HouseController = require(script.Parent:WaitForChild("HouseController"))
+
 local player = Players.LocalPlayer
 
-local WORKER_TAG = "EmpireWorker"
-local WORKER_VIEW_DISTANCE = 200
 -- Sounds that ship with every Roblox client.
 local HAMMER_SOUND = "rbxasset://sounds/action_jump_land.mp3"
 local FINISH_SOUND = "rbxasset://sounds/impact_explosion_03.mp3"
@@ -45,7 +44,6 @@ local FINISH_SOUND = "rbxasset://sounds/impact_explosion_03.mp3"
 type MachineView = { recipe: string, endsAt: number, loop: boolean }
 type State = {
 	level: number,
-	workers: number,
 	storage: { [string]: number },
 	stored: number,
 	recipe: string?,
@@ -66,7 +64,6 @@ local machineLabel: TextLabel? = nil
 local showMachine = false
 local offlineWindow: Window.Window
 local offlineText: TextLabel
-local workers: { [Model]: boolean } = {}
 
 local function state(): State?
 	local raw = player:GetAttribute("EmpireState")
@@ -114,23 +111,19 @@ local function renderStatus(s: State)
 	Window.line(status, level.name, { color = Theme.gold, size = 24 })
 	left(string.format("ระดับ %d จาก %d", s.level, #Empire.levels - 1), Theme.muted)
 
-	if level.maxWorkers > 0 then
-		left(string.format("👷 ลูกน้อง %d/%d", s.workers, level.maxWorkers))
+	panelButton(
+		"👷 ลูกน้องย้ายไปที่บ้านพักแล้ว 🏠",
+		"red",
+		function()
+			HouseController:Open()
+		end
+	)
+	if level.storage > 0 then
 		local full = s.stored >= level.storage
 		left(
 			string.format("📦 โกดัง %s/%s", NumberFormat.short(s.stored), NumberFormat.short(level.storage)),
 			if full then Theme.danger else nil
 		)
-		if s.workers < level.maxWorkers then
-			local price = Empire.workerPrice(s.workers + 1)
-			panelButton(
-				"จ้างลูกน้อง ฿" .. NumberFormat.short(price),
-				if cash >= price then "success" else "disabled",
-				function()
-					EmpireAction:FireServer("hire")
-				end
-			)
-		end
 		panelButton(
 			"ขายที่ลาน (ครึ่งราคา)",
 			if s.stored > 0 then "gold" else "disabled",
@@ -157,7 +150,6 @@ local function renderStatus(s: State)
 			if have then nil else Theme.danger
 		)
 	end
-	left("👷 ลูกน้องสูงสุด " .. nextLevel.maxWorkers .. " คน")
 	left("📦 โกดัง " .. NumberFormat.short(nextLevel.storage) .. " ชิ้น")
 	if nextLevel.factory and not level.factory then
 		left("🏭 เครื่องแปรรูป")
@@ -400,32 +392,6 @@ local function playEnding(stats: { [string]: number })
 	end)
 end
 
--- Workers stroll back and forth in front of the building, each on their own rhythm.
-local function walkWorkers()
-	local camera = Workspace.CurrentCamera
-	if not camera then
-		return
-	end
-	local eye = camera.CFrame.Position
-	local now = os.clock()
-	for worker in workers do
-		local home = worker:GetAttribute("Home")
-		local slot = worker:GetAttribute("Slot")
-		if
-			typeof(home) == "CFrame"
-			and type(slot) == "number"
-			and (home.Position - eye).Magnitude < WORKER_VIEW_DISTANCE
-		then
-			local t = now * 0.3 + slot * 1.7
-			local x, z = math.sin(t) * 14, 1 + math.sin(t * 0.7 + slot) * 2
-			local dx, dz = math.cos(t) * 14, math.cos(t * 0.7 + slot) * 1.4
-			local bob = math.abs(math.sin(now * 7 + slot)) * 0.25
-			local from = Vector3.new(x, 3 + bob, z)
-			worker:PivotTo(home * CFrame.lookAt(from, from + Vector3.new(dx, 0, dz)))
-		end
-	end
-end
-
 function EmpireController:Init()
 	gui = Instance.new("ScreenGui")
 	gui.Name = "Empire"
@@ -512,20 +478,6 @@ function EmpireController:Start()
 			playEnding(stats :: any)
 		end
 	end)
-
-	local function addWorker(instance: Instance)
-		if instance:IsA("Model") then
-			workers[instance] = true
-		end
-	end
-	for _, worker in CollectionService:GetTagged(WORKER_TAG) do
-		addWorker(worker)
-	end
-	CollectionService:GetInstanceAddedSignal(WORKER_TAG):Connect(addWorker)
-	CollectionService:GetInstanceRemovedSignal(WORKER_TAG):Connect(function(worker)
-		workers[worker :: Model] = nil
-	end)
-	RunService.Heartbeat:Connect(walkWorkers)
 
 	task.spawn(function()
 		while true do

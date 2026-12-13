@@ -22,6 +22,7 @@ local DayNight = require("../src/shared/Config/DayNight")
 local DigFun = require("../src/shared/Config/DigFun")
 local DigLogic = require("../src/shared/Dig/DigLogic")
 local Empire = require("../src/shared/Config/Empire")
+local House = require("../src/shared/Config/House")
 local Items = require("../src/shared/Config/Items")
 local LootTables = require("../src/shared/Config/LootTables")
 local Upgrades = require("../src/shared/Config/Upgrades")
@@ -76,11 +77,28 @@ function Progression.evPerDig(entries: { LootTables.Entry }, luck: number, unloc
 	return sum / total
 end
 
--- Cash per hour from one worker at an empire level, sold at the best unlocked shops.
-function Progression.workerIncomePerHour(level: number, unlocked: { [string]: boolean }): number
-	return Progression.evPerDig(LootTables.workers[Empire.level(level).workerLoot], 1, unlocked)
-		* 3600
-		/ Empire.WORKER_INTERVAL
+-- R3 house workers (docs/plan/r3-claude-code-prompt.md 4.3): the zone "automatic" picks (most
+-- value per second at WORKER_LUCK), with its value per item and seconds per item.
+function Progression.workerZone(unlocked: { [string]: boolean }): (string, number, number)
+	local bestZone, bestEach, bestSeconds, bestRate = Zones.DEFAULT_ID, 0, 1, -1
+	for _, zoneId in Zones.order do
+		if unlocked[zoneId] then
+			local seconds = House.SECONDS_PER_ITEM[zoneId]
+			for _, pileType in Zones.byId[zoneId].piles do
+				local each = Progression.evPerDig(LootTables.piles[pileType].entries, House.WORKER_LUCK, unlocked)
+				if each / seconds > bestRate then
+					bestZone, bestEach, bestSeconds, bestRate = zoneId, each, seconds, each / seconds
+				end
+			end
+		end
+	end
+	return bestZone, bestEach, bestSeconds
+end
+
+-- Cash per hour from one awake worker in the best zone, sold at the best unlocked shops.
+function Progression.workerIncomePerHour(unlocked: { [string]: boolean }): number
+	local _, each, seconds = Progression.workerZone(unlocked)
+	return each * 3600 / seconds
 end
 
 -- Chance per dig that a find is rare-or-better, epic, and legendary.
@@ -107,16 +125,20 @@ export type Sample = { hours: number, digs: number, earned: number, sales: numbe
 export type Overrides = {
 	levelCosts: { [number]: number }?,
 	vehiclePrices: { [number]: number }?,
+	houseCosts: { [number]: number }?, -- house level -> cost
+	workerPrices: { [number]: number }?, -- n-th worker -> price
 	trace: { Sample }?, -- filled with the lifetime counters after every trip
 }
 
 function Progression.simulate(maxHours: number, overrides: Overrides?): { Event }
 	local levelCosts = overrides and overrides.levelCosts or {}
 	local vehiclePrices = overrides and overrides.vehiclePrices or {}
+	local houseCosts = overrides and overrides.houseCosts or {}
+	local workerPrices = overrides and overrides.workerPrices or {}
 	local cash, t = 0, 0
 	local tool, bag, vehicle = 1, 1, 1
 	local unlocked: { [string]: boolean } = { [Zones.DEFAULT_ID] = true }
-	local level, workers = 0, 0
+	local level, workers, house = 0, 0, 0
 	local events: { Event } = {}
 	local session = 0
 	local function log(name: string)
@@ -227,10 +249,20 @@ function Progression.simulate(maxHours: number, overrides: Overrides?): { Event 
 				})
 			end
 		end
-		if workers < Empire.levels[level + 1].maxWorkers then
+		local nextHouse = House.levels[house + 2]
+		if nextHouse then
+			table.insert(list, {
+				name = "🏠 " .. nextHouse.name,
+				price = houseCosts[nextHouse.level] or nextHouse.cost,
+				apply = function()
+					house += 1
+				end,
+			})
+		end
+		if workers < House.level(house).rooms then
 			table.insert(list, {
 				name = "ลูกน้องคนที่ " .. (workers + 1),
-				price = Empire.workerPrice(workers + 1),
+				price = workerPrices[workers + 1] or House.workerPrice(workers + 1),
 				apply = function()
 					workers += 1
 				end,
@@ -270,19 +302,23 @@ function Progression.simulate(maxHours: number, overrides: Overrides?): { Event 
 			+ math.ceil(items / b.capacity) * LOAD_SECONDS
 			+ 2 * SHOP_DISTANCE / v.maxSpeed
 			+ SELL_SECONDS
-		-- Workers: what they made during this trip, plus what they stored offline at the start of
-		-- each day's session, hauled to the shops by the truckload.
-		local perHour = workers * 3600 / Empire.WORKER_INTERVAL
-		local workerItems = perHour * seconds / 3600
+		-- House workers (R3): they sleep at night, and what they made fills the house (or, from
+		-- empire level 1, the warehouse) until the player hauls it to the shops by the truckload,
+		-- once a trip. Offline time (at most 8 hours, half rate, daytime only) is added at the
+		-- start of each day's session.
+		local _, each, secondsPerItem = Progression.workerZone(unlocked)
+		local storage = if level >= 1 then Empire.level(level).storage else House.level(house).storage
+		local awakeShare = 1 - NIGHT_SHARE
+		local perHour = workers * 3600 / secondsPerItem * awakeShare
+		local workerItems = math.min(perHour * seconds / 3600, storage)
 		if t >= session * SESSION_HOURS * 3600 then
 			session += 1
 			if session > 1 then
-				local offline = math.min(24 * 3600 - SESSION_HOURS * 3600, Empire.OFFLINE_CAP_SECONDS)
-					* Empire.OFFLINE_RATE
-				workerItems += math.min(perHour * offline / 3600, Empire.level(level).storage)
+				local away = math.min(24 * 3600 - SESSION_HOURS * 3600, House.OFFLINE_CAP_SECONDS)
+				local offlineItems = workers * away * awakeShare * House.OFFLINE_RATE / secondsPerItem
+				workerItems += math.min(offlineItems, storage)
 			end
 		end
-		local each = Progression.workerIncomePerHour(level, unlocked) * Empire.WORKER_INTERVAL / 3600
 		-- R2 extras: combo big rolls (the trip's digs run as one combo; loading keeps it), double
 		-- digs and surprises. Lucky piles are left out: reaching one depends on where it appears.
 		local bigRolls = math.floor((items - 1) / DigFun.COMBO_EVERY)

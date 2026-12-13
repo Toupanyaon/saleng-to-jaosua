@@ -281,33 +281,4 @@ function EmpireBuilder.scaffold(origin: CFrame): Model
 	return model
 end
 
--- A worker: red vest, straw hat. Anchored; each client walks it around (EmpireController).
-function EmpireBuilder.worker(): Model
-	local model = Instance.new("Model")
-	model.Name = "EmpireWorker"
-	local function add(size: Vector3, y: number, color: Color3): Part
-		local p = Instance.new("Part")
-		p.Anchored = true
-		p.CanCollide = false
-		p.CanQuery = false
-		p.CanTouch = false
-		p.Size = size
-		p.CFrame = CFrame.new(0, y, 0)
-		p.Color = color
-		p.Material = PLASTIC
-		p.Parent = model
-		return p
-	end
-	local root = add(Vector3.new(2, 2, 1), 3, RED)
-	root.Name = "Body"
-	add(Vector3.new(0.8, 2, 0.9), 1, DARK).CFrame = CFrame.new(-0.5, 1, 0)
-	add(Vector3.new(0.8, 2, 0.9), 1, DARK).CFrame = CFrame.new(0.5, 1, 0)
-	add(Vector3.new(2.1, 0.3, 1.1), 3.4, GOLD) -- vest stripe
-	add(Vector3.new(1.2, 1.2, 1.2), 4.6, Color3.fromRGB(225, 175, 130))
-	add(Vector3.new(2.4, 0.3, 2.4), 5.2, Color3.fromRGB(230, 200, 120)) -- hat brim
-	add(Vector3.new(1.2, 0.6, 1.2), 5.6, Color3.fromRGB(230, 200, 120))
-	model.PrimaryPart = root
-	return model
-end
-
 return EmpireBuilder

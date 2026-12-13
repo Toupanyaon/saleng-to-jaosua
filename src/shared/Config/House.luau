@@ -20,11 +20,11 @@ local levels: { Level } = {
 		level = 3,
 		id = "detachedHouse",
 		name = "บ้านเดี่ยว",
-		cost = 250_000,
+		cost = 290_000,
 		rooms = 6,
 		storage = 300,
 	},
-	{ level = 4, id = "mansion", name = "คฤหาสน์", cost = 2_500_000, rooms = 10, storage = 600 },
+	{ level = 4, id = "mansion", name = "คฤหาสน์", cost = 1_000_000, rooms = 10, storage = 600 },
 }
 
 -- Price of the n-th worker (12 slots: the biggest house plus the +2 rooms Game Pass).
@@ -47,6 +47,23 @@ local House = {
 	levels = levels,
 	WORKER_PRICES = WORKER_PRICES,
 	EXTRA_ROOMS = 2, -- Game Pass extraRooms
+
+	-- Work (section 4.3). One item per worker every SECONDS_PER_ITEM[zone] seconds, divided by the
+	-- owner's afkIncome multiplier. Rare+ chances use WORKER_LUCK instead of the owner's luck.
+	SECONDS_PER_ITEM = { community = 20, nightMarket = 26, temple = 32 } :: { [string]: number },
+	WORKER_LUCK = 0.5,
+	OFFLINE_CAP_SECONDS = 8 * 3600, -- offline time counted at most
+	OFFLINE_RATE = 0.5, -- offline daytime counts half
+	LAST_SEEN_INTERVAL = 60, -- seconds between House.LastSeen saves while online
+	BUILD_SECONDS = 3, -- construction scene after an upgrade
+
+	-- Workers you can see (section 4.4): looks only, the timer above decides what they bring.
+	MAX_VISIBLE_PER_PLAYER = 3,
+	WALK_SPEED = 12, -- studs per second
+	DIG_SECONDS = 4, -- one dig at the pile
+	DIGS_PER_TRIP = 3,
+	DUMP_SECONDS = 2, -- emptying the sack at the house
+	NAME_DISTANCE = 60, -- studs: "ลูกน้องของ ..." shows this close
 }
 
 function House.level(level: number): Level

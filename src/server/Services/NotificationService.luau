@@ -12,7 +12,9 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Daily = require(Shared.Config.Daily)
+local DayNightConfig = require(Shared.Config.DayNight)
 local Empire = require(Shared.Config.Empire)
+local House = require(Shared.Config.House)
 local Events = require(Shared.Config.Events)
 local GameDay = require(Shared.Time.GameDay)
 local Notifications = require(Shared.Config.Notifications)
@@ -53,12 +55,18 @@ local function plan(player: Player): { [string]: { at: number, param: string? } 
 	local today = GameDay.index(now)
 	local result: { [string]: { at: number, param: string? } } = {}
 
+	-- Worker finds fill the house, or the empire's warehouse once it has one (HouseService).
+	local house = decode(player, "HouseState")
 	local empire = decode(player, "EmpireState")
-	if enabled("storageFull") and empire and empire.level > 0 and empire.workers > 0 then
-		local space = Empire.level(empire.level).storage - empire.stored
-		local seconds = space * Empire.WORKER_INTERVAL / empire.workers / Empire.OFFLINE_RATE
-		-- Workers stop after the offline limit, so past it the warehouse never fills up.
-		if space > 0 and seconds <= Empire.OFFLINE_CAP_SECONDS then
+	if enabled("storageFull") and house and house.workers > 0 and house.perSecond > 0 then
+		local space = if house.dest == "empire" and empire
+			then Empire.level(empire.level).storage - empire.stored
+			else house.capacity - house.stored
+		-- Offline, workers work at half rate and only by day.
+		local dayShare = DayNightConfig.DAY_SECONDS / DayNightConfig.CYCLE
+		local seconds = space / (house.perSecond * House.OFFLINE_RATE * dayShare)
+		-- Workers stop after the offline limit, so past it storage never fills up.
+		if space > 0 and seconds <= House.OFFLINE_CAP_SECONDS then
 			result.storageFull = { at = now + seconds }
 		end
 	end

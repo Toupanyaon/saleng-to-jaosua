@@ -2,7 +2,6 @@
 local Empire = require("../src/shared/Config/Empire")
 local EmpireLogic = require("../src/shared/Empire/EmpireLogic")
 local Items = require("../src/shared/Config/Items")
-local LootTables = require("../src/shared/Config/LootTables")
 local Recipes = require("../src/shared/Config/Recipes")
 local Upgrades = require("../src/shared/Config/Upgrades")
 
@@ -39,7 +38,7 @@ assert(total == 100, "600 one-second ticks x 5 workers = 100 items, got " .. tot
 assert(EmpireLogic.produce(0, 30, 1, 30, 2) == 2, "afkIncome multiplier")
 
 -- Offline: capped at 8 hours, half rate, nothing for a new player or a clock that went back.
-local cap, rate = Empire.OFFLINE_CAP_SECONDS, Empire.OFFLINE_RATE
+local cap, rate = 8 * 3600, 0.5
 assert(EmpireLogic.offlineSeconds(1000, 0, cap, rate) == 0, "never seen")
 assert(EmpireLogic.offlineSeconds(1000, 2000, cap, rate) == 0, "clock went back")
 assert(EmpireLogic.offlineSeconds(5000, 1400, cap, rate) == 1800, "1 hour away = 30 minutes")
@@ -100,20 +99,9 @@ for i, level in Empire.levels do
 	if i > 1 then
 		assert(level.cost > Empire.levels[i - 1].cost, "level prices must increase")
 		assert(level.storage > Empire.levels[i - 1].storage, "storage must increase")
-		assert(level.maxWorkers <= #Empire.WORKER_PRICES, "every worker needs a price")
 	end
 end
 
--- Worker loot: adds up to 100 and never gives the top prizes.
-for name, entries in LootTables.workers do
-	local weight = 0
-	for _, entry in entries do
-		assert(Items.byId[entry.id].rarity ~= "Legendary", name .. ": workers can't find " .. entry.id)
-		weight += entry.weight
-	end
-	assert(math.abs(weight - 100) < 1e-6, name .. ": worker weights add up to " .. weight)
-end
 for _, level in Empire.levels do
-	assert(LootTables.workers[level.workerLoot], level.name .. ": unknown workerLoot")
 	assert(level.requiresVehicle == nil or tierOf(level.requiresVehicle), level.name .. ": unknown vehicle")
 end

@@ -1,13 +1,10 @@
 --!strict
--- The empire: each player's plot, its building, workers that collect scrap (also while offline),
--- the base's storage and the recycling machine. Rules and numbers: Config/Empire, Config/Recipes,
--- Shared/Empire/EmpireLogic.
+-- The empire: each player's plot, its building, the base's storage and the recycling machine.
+-- Rules and numbers: Config/Empire, Config/Recipes, Shared/Empire/EmpireLogic. Workers live in the
+-- house on the same plot since R3 (HouseService); their finds come here once the yard is built.
 --
 -- Storage (Data.Empire.Storage) is not cargo, so it can't be stolen. It only leaves the base by
 -- being sold at the yard, used by the machine, or loaded on the owner's vehicle.
---
--- Data.Empire.LastSeen is updated in the same step that worker items are added, so whatever moment
--- a save captures, no stretch of time is ever paid twice (once online, again as offline time).
 
 local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
@@ -20,13 +17,10 @@ local Buyers = require(Shared.Config.Buyers)
 local Empire = require(Shared.Config.Empire)
 local EmpireLogic = require(Shared.Empire.EmpireLogic)
 local Items = require(Shared.Config.Items)
-local LootTables = require(Shared.Config.LootTables)
 local NumberFormat = require(Shared.Economy.NumberFormat)
 local Recipes = require(Shared.Config.Recipes)
 local Upgrades = require(Shared.Config.Upgrades)
-local WeightedTable = require(Shared.Loot.WeightedTable)
 
-local BonusService = require(script.Parent.BonusService)
 local CargoService = require(script.Parent.CargoService)
 local DataService = require(script.Parent.DataService)
 local PlayerStateService = require(script.Parent.PlayerStateService)
@@ -37,7 +31,6 @@ local Net = require(script.Parent.Parent.Net)
 local Prompts = require(script.Parent.Parent.Prompts)
 
 local PLOT_TAG = "PlotSpot"
-local WORKER_TAG = "EmpireWorker"
 local SAFE_ZONE_TAG = "SafeZone"
 local SAFE_HEIGHT = 40
 local PROMPT_RANGE = 9
@@ -53,14 +46,9 @@ local plotOf: { [Player]: BasePart } = {}
 local buildings: { [Player]: Model } = {}
 local building: { [Player]: boolean } = {} -- construction scene running
 local machines: { [Player]: Machine } = {}
-local progress: { [Player]: number } = {} -- fraction of the next worker item; nil = not ready
-local fullNotified: { [Player]: boolean } = {}
+local loaded: { [Player]: boolean } = {}
 local lastAction: { [Player]: number } = {}
-
-local rng = Random.new()
-local function rand(): number
-	return rng:NextNumber()
-end
+local plotCallbacks: { (Player, CFrame?) -> () } = {}
 
 local EmpireService = {}
 
@@ -110,7 +98,6 @@ local function publish(player: Player, data: DataService.PlayerData)
 		"EmpireState",
 		HttpService:JSONEncode({
 			level = data.Empire.Level,
-			workers = data.Empire.Workers,
 			storage = data.Empire.Storage,
 			stored = EmpireLogic.count(data.Empire.Storage),
 			plot = plotOf[player] ~= nil,
@@ -195,7 +182,6 @@ local function loadVehicle(player: Player, bay: BasePart)
 		)
 		return
 	end
-	fullNotified[player] = nil
 	Net.Notify:FireClient(player, string.format("📦 ขนขึ้นรถ %d ชิ้น", moved))
 	refresh(player)
 end
@@ -303,15 +289,6 @@ local function rebuild(player: Player)
 		store.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
 	end
 
-	for i = 1, math.min(data.Empire.Workers, Empire.MAX_WORKER_NPCS) do
-		local worker = EmpireBuilder.worker()
-		worker:SetAttribute("Home", origin)
-		worker:SetAttribute("Slot", i)
-		worker:PivotTo(origin * CFrame.new(-16 + i * 5, 3, 2))
-		CollectionService:AddTag(worker, WORKER_TAG)
-		worker.Parent = model
-	end
-
 	model.Parent = Workspace
 	buildings[player] = model
 	refreshPrompts(player, data)
@@ -358,6 +335,9 @@ local function assignPlot(player: Player): boolean
 	plots[best] = player
 	plotOf[player] = best
 	rebuild(player)
+	for _, callback in plotCallbacks do
+		task.spawn(callback, player, originOf(best))
+	end
 	local data = DataService:Get(player)
 	if data then
 		publish(player, data)
@@ -367,33 +347,10 @@ end
 
 local function assignWaiting()
 	for _, player in Players:GetPlayers() do
-		if progress[player] and not plotOf[player] then
+		if loaded[player] and not plotOf[player] then
 			assignPlot(player)
 		end
 	end
-end
-
--- Adds `count` random worker finds to storage. Returns how many fit.
-local function addWorkerItems(player: Player, data: DataService.PlayerData, count: number): number
-	local capacity = capacityOf(data)
-	local n = math.min(count, EmpireLogic.freeSpace(data.Empire.Storage, capacity))
-	local loot = LootTables.workers[Empire.level(data.Empire.Level).workerLoot]
-	for _ = 1, n do
-		local entry = WeightedTable.pick(loot, rand)
-		EmpireLogic.add(data.Empire.Storage, entry.id, 1, capacity)
-	end
-	if EmpireLogic.freeSpace(data.Empire.Storage, capacity) <= 0 then
-		if not fullNotified[player] and data.Empire.Workers > 0 then
-			fullNotified[player] = true
-			Net.Notify:FireClient(
-				player,
-				"📦 โกดังเต็มแล้ว ลูกน้องหยุดพัก"
-			)
-		end
-	else
-		fullNotified[player] = nil
-	end
-	return n
 end
 
 -- "👑 เจ้าสัว" above the head of everyone who finished the game.
@@ -420,35 +377,14 @@ local function refreshTitle(player: Player)
 	gui.Parent = head
 end
 
-local function onLoaded(player: Player, data: DataService.PlayerData)
-	local now = os.time()
-	local seconds =
-		EmpireLogic.offlineSeconds(now, data.Empire.LastSeen, Empire.OFFLINE_CAP_SECONDS, Empire.OFFLINE_RATE)
-	local earned = EmpireLogic.produce(
-		0,
-		seconds,
-		data.Empire.Workers,
-		Empire.WORKER_INTERVAL,
-		BonusService:Compute(player, "afkIncome")
-	)
-	data.Empire.LastSeen = now
-	local stored = addWorkerItems(player, data, earned)
-	progress[player] = 0
+local function onLoaded(player: Player, _data: DataService.PlayerData)
+	loaded[player] = true
 	refresh(player)
 	refreshTitle(player)
 	player.CharacterAdded:Connect(function(character)
 		character:WaitForChild("Head", 10)
 		refreshTitle(player)
 	end)
-
-	if stored > 0 then
-		-- Give the client a moment to load its UI before the welcome-back window.
-		task.delay(2, function()
-			if player.Parent == Players then
-				Net.EmpireOffline:FireClient(player, stored)
-			end
-		end)
-	end
 	if not assignPlot(player) then
 		task.delay(NO_PLOT_NOTICE_DELAY, function()
 			if player.Parent == Players and not plotOf[player] then
@@ -501,35 +437,11 @@ local function finishMachine(player: Player, data: DataService.PlayerData, machi
 	refresh(player)
 end
 
-local function step(player: Player, seconds: number)
+local function step(player: Player)
 	local data = DataService:Get(player)
-	local current = progress[player]
-	if not data or not current then
-		return
-	end
-	local changed = false
-	local free = EmpireLogic.freeSpace(data.Empire.Storage, capacityOf(data))
-	if data.Empire.Workers > 0 and free > 0 then
-		local count, left = EmpireLogic.produce(
-			current,
-			seconds,
-			data.Empire.Workers,
-			Empire.WORKER_INTERVAL,
-			BonusService:Compute(player, "afkIncome")
-		)
-		progress[player] = left
-		if count > 0 then
-			changed = addWorkerItems(player, data, count) > 0
-		end
-	end
-	data.Empire.LastSeen = os.time()
-
 	local machine = machines[player]
-	if machine and Workspace:GetServerTimeNow() >= machine.endsAt then
+	if data and loaded[player] and machine and Workspace:GetServerTimeNow() >= machine.endsAt then
 		finishMachine(player, data, machine)
-	elseif changed then
-		publish(player, data)
-		refreshPrompts(player, data)
 	end
 end
 
@@ -582,7 +494,6 @@ local function upgrade(player: Player, data: DataService.PlayerData)
 	end
 	data.Empire.Level = nextLevel.level
 	Analytics.progress(player, "empire", nextLevel.level, nextLevel.name)
-	fullNotified[player] = nil
 	refresh(player)
 
 	-- Construction scene: scaffolding for a few seconds, then the new building.
@@ -611,31 +522,6 @@ local function upgrade(player: Player, data: DataService.PlayerData)
 	end
 end
 
-local function hire(player: Player, data: DataService.PlayerData)
-	if building[player] then
-		return
-	end
-	local level = Empire.level(data.Empire.Level)
-	if data.Empire.Workers >= level.maxWorkers then
-		Net.Notify:FireClient(
-			player,
-			"จ้างลูกน้องเต็มแล้ว อัปเกรดอาณาจักรเพื่อจ้างเพิ่ม"
-		)
-		return
-	end
-	if not pay(data, player, Empire.workerPrice(data.Empire.Workers + 1), "worker") then
-		return
-	end
-	data.Empire.Workers += 1
-	rebuild(player)
-	Net.Notify:FireClient(
-		player,
-		string.format("👷 จ้างลูกน้องคนที่ %d แล้ว", data.Empire.Workers),
-		"Uncommon"
-	)
-	refresh(player)
-end
-
 -- Sells what the scrap shop would take, at a share of its price today.
 local function sellYard(player: Player, data: DataService.PlayerData)
 	if data.Empire.Level < 1 then
@@ -653,7 +539,6 @@ local function sellYard(player: Player, data: DataService.PlayerData)
 	end
 	local earned = math.floor(paid)
 	local kept = CargoService:PaySale(player, earned)
-	fullNotified[player] = nil
 	Net.Notify:FireClient(
 		player,
 		string.format(
@@ -702,8 +587,6 @@ local function onAction(player: Player, action: unknown, arg: unknown)
 	end
 	if action == "upgrade" then
 		upgrade(player, data)
-	elseif action == "hire" then
-		hire(player, data)
 	elseif action == "sellYard" then
 		sellYard(player, data)
 	elseif action == "craft" then
@@ -715,6 +598,30 @@ local function onAction(player: Player, action: unknown, arg: unknown)
 		machines[player] = nil
 		refresh(player)
 	end
+end
+
+-- For HouseService: the house stands on the same plot.
+function EmpireService:PlotOrigin(player: Player): CFrame?
+	local spot = plotOf[player]
+	return if spot then originOf(spot) else nil
+end
+
+-- `callback(player, origin)` runs when a player gets a plot (also for plots handed out earlier).
+function EmpireService:OnPlotAssigned(callback: (Player, CFrame?) -> ())
+	table.insert(plotCallbacks, callback)
+	for player, spot in plotOf do
+		task.spawn(callback, player, originOf(spot))
+	end
+end
+
+-- Standing on (or right next to) their own plot.
+function EmpireService:OnOwnPlot(player: Player): boolean
+	return onOwnPlot(player)
+end
+
+-- Worker finds go here once the yard is built (Empire.Level >= 1).
+function EmpireService:StorageCapacity(data: DataService.PlayerData): number
+	return capacityOf(data)
 end
 
 function EmpireService:Init()
@@ -745,21 +652,16 @@ function EmpireService:Start()
 		plotOf[player] = nil
 		building[player] = nil
 		machines[player] = nil
-		progress[player] = nil
-		fullNotified[player] = nil
+		loaded[player] = nil
 		lastAction[player] = nil
 		assignWaiting() -- the freed plot goes to anyone without one
 	end)
 
 	task.spawn(function()
-		local last = os.clock()
 		while true do
 			task.wait(1)
-			local now = os.clock()
-			local seconds = now - last
-			last = now
 			for _, player in Players:GetPlayers() do
-				step(player, seconds)
+				step(player)
 			end
 		end
 	end)
