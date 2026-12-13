@@ -642,7 +642,7 @@ local function sellYard(player: Player, data: DataService.PlayerData)
 		return
 	end
 	local priceOf = CargoService:PriceAt(Buyers.DEFAULT_ID)
-	local multiplierOf = CargoService:SaleMultiplier(player)
+	local multiplierOf = CargoService:SaleMultiplier(player, Buyers.DEFAULT_ID)
 	local sold, paid = EmpireLogic.sell(data.Empire.Storage, function(itemId)
 		local price = priceOf(itemId)
 		return price and price * Empire.YARD_PRICE_FACTOR * multiplierOf(itemId)

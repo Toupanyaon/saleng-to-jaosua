@@ -16,6 +16,7 @@ local DigFun = require(Shared.Config.DigFun)
 local DigLogic = require(Shared.Dig.DigLogic)
 local Items = require(Shared.Config.Items)
 local LootTables = require(Shared.Config.LootTables)
+local DayNightConfig = require(Shared.Config.DayNight)
 local Multipliers = require(Shared.Economy.Multipliers)
 local Upgrades = require(Shared.Config.Upgrades)
 local WeightedTable = require(Shared.Loot.WeightedTable)
@@ -29,6 +30,7 @@ local PlayerStateService = require(script.Parent.PlayerStateService)
 local ZoneService = require(script.Parent.ZoneService)
 local Analytics = require(script.Parent.Parent.Analytics)
 local Net = require(script.Parent.Parent.Net)
+local Clock = require(script.Parent.Parent.Clock)
 local PlayerEvents = require(script.Parent.Parent.PlayerEvents)
 
 local PILE_TAG = "ScrapPile"
@@ -162,8 +164,15 @@ local function rootPart(player: Player): BasePart?
 end
 
 -- `extra`: luck Sources for this dig only. `bonus`: the second item of a double dig, which
--- leaves pity and the dig counters alone.
-local function rollFind(player: Player, pile: Pile, extra: { Multipliers.Source }, bonus: boolean): (string, string?)
+-- leaves pity and the dig counters alone. `night`: roll a night item (LootTables.night) instead
+-- of the pile's table; it counts for pity like any Rare+ find.
+local function rollFind(
+	player: Player,
+	pile: Pile,
+	extra: { Multipliers.Source },
+	bonus: boolean,
+	night: boolean
+): (string, string?)
 	local data = DataService:Get(player)
 	assert(data, "rollFind needs loaded data")
 	local entries = LootTables.piles[pile.pileType].entries
@@ -178,6 +187,9 @@ local function rollFind(player: Player, pile: Pile, extra: { Multipliers.Source 
 		return entry.id, nil
 	elseif data.TotalDigs == 0 then
 		entry = { id = LootTables.FIRST_DIG_ITEM, weight = 1 }
+	elseif night then
+		entry = WeightedTable.pick(LootTables.night, rand, luck)
+		data.Pity[pile.pileType] = 0
 	else
 		local limit = if data.RaresFound == 0 then LootTables.EARLY_PITY_LIMIT else LootTables.PITY_LIMIT
 		local newCount
@@ -209,8 +221,8 @@ end
 
 -- One dig's normal find: into the bag, shown, counted for quests, announced if legendary.
 -- The second item of a double dig (`bonus`) is paid at the scrap shop's price if the bag is full.
-local function findNormal(player: Player, pile: Pile, extra: { Multipliers.Source }, bonus: boolean)
-	local foundId, safeContentId = rollFind(player, pile, extra, bonus)
+local function findNormal(player: Player, pile: Pile, extra: { Multipliers.Source }, bonus: boolean, night: boolean?)
+	local foundId, safeContentId = rollFind(player, pile, extra, bonus, night == true)
 	local grantId = safeContentId or foundId
 	if safeContentId then
 		CargoService:MarkFound(player, foundId) -- the safe itself never enters the cargo
@@ -257,6 +269,12 @@ local function findNormal(player: Player, pile: Pile, extra: { Multipliers.Sourc
 	end
 end
 
+-- Studio only: Workspace attribute "DebugNightItemChance" (0..1) overrides the night item chance.
+local function nightItemChance(): number
+	local debug = if RunService:IsStudio() then Workspace:GetAttribute("DebugNightItemChance") else nil
+	return if type(debug) == "number" then debug else DayNightConfig.NIGHT_ITEM_CHANCE
+end
+
 local function onDig(player: Player, pile: Pile)
 	local data = DataService:Get(player)
 	if not data or piles[pile.part] ~= pile then
@@ -265,7 +283,7 @@ local function onDig(player: Player, pile: Pile)
 
 	-- Cooldown: the prompt's hold time is only enforced on the client, so enforce it here.
 	local now = os.clock()
-	local digTime = Upgrades.tool(data.Tool).digTime
+	local digTime = DigLogic.digTime(Upgrades.tool(data.Tool).digTime, BonusService:Compute(player, "digSpeed"))
 	if now - (lastDig[player] or 0) < digTime * COOLDOWN_FACTOR then
 		return
 	end
@@ -319,7 +337,17 @@ local function onDig(player: Player, pile: Pile)
 		data.TotalDigs += 1
 		Net.LootFound:FireClient(player, eventItemId, nil, pile.part.Position)
 	else
-		findNormal(player, pile, extra, false)
+		-- Night (R3): a normal pile (not the garbage truck's) may give a night item instead.
+		local isNight = Clock.isNight()
+		local nightItem = isNight
+			and not firstDig
+			and not pile.isEvent
+			and pile.pileType ~= LootTables.EVENT_PILE_TYPE
+			and DigLogic.roll(rand, nightItemChance())
+		if isNight then
+			PlayerEvents.fire("stat", player, "nightDigs", 1)
+		end
+		findNormal(player, pile, extra, false, nightItem)
 		if not firstDig and DigLogic.roll(rand, DigFun.DOUBLE_CHANCE) then
 			task.delay(0.7, function()
 				if player.Parent == Players and DataService:Get(player) then

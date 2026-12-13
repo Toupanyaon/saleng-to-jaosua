@@ -11,7 +11,7 @@ local FULL_SIZE_HEIGHT = 560 -- screens at least this tall show it full size
 local MIN_SCALE = 0.85
 local CHIP_HEIGHT = 34
 local CHIP_HEIGHT_TOUCH = 52 -- a finger needs 44 px, after the smallest scale
-local CHIP_ORDER = 3
+local CHIP_ORDER = 4
 
 local LeftColumn = {}
 

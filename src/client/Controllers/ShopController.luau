@@ -14,6 +14,7 @@ local Config = Shared:WaitForChild("Config")
 local Buyers = require(Config:WaitForChild("Buyers"))
 local CargoLogic = require(Shared:WaitForChild("Cargo"):WaitForChild("CargoLogic"))
 local CollectionSets = require(Config:WaitForChild("CollectionSets"))
+local DayNightConfig = require(Config:WaitForChild("DayNight"))
 local Events = require(Config:WaitForChild("Events"))
 local Items = require(Config:WaitForChild("Items"))
 local SetLogic = require(Shared:WaitForChild("Collection"):WaitForChild("SetLogic"))
@@ -27,6 +28,7 @@ local UI = script.Parent.Parent:WaitForChild("UI")
 local ItemTile = require(UI:WaitForChild("ItemTile"))
 local Theme = require(UI:WaitForChild("Theme"))
 local Prices = require(UI:WaitForChild("Prices"))
+local DayClock = require(UI:WaitForChild("DayClock"))
 local Window = require(UI:WaitForChild("Window"))
 
 local player = Players.LocalPlayer
@@ -83,6 +85,13 @@ local function setBonus(itemId: string): boolean
 	return setId ~= nil and type(done) == "string" and table.find(string.split(done, ","), setId) ~= nil
 end
 
+-- True at night at the night-market shops: the server pays +20% (shown as 🌙).
+local function nightBonus(): boolean
+	return currentBuyerId ~= nil
+		and table.find(DayNightConfig.NIGHT_SHOPS, currentBuyerId) ~= nil
+		and DayClock.isNight()
+end
+
 local function refresh()
 	if not window.frame.Visible then
 		return
@@ -101,7 +110,8 @@ local function refresh()
 			sellAllTotal += saleTotal(itemId, count)
 			sellAllCount += count
 		end
-		local book = if price and setBonus(itemId) then "📖" else ""
+		local book = (if price and setBonus(itemId) then "📖" else "")
+			.. (if price and nightBonus() then "🌙" else "")
 		local tile = ItemTile.create(Items.byId[itemId], {
 			count = count,
 			footer = if not price
@@ -135,11 +145,14 @@ local function refresh()
 		local owned = have[selectedId]
 		quantity = math.clamp(quantity, 1, owned)
 		selectedLabel.Text = string.format(
-			"%s %s%s",
+			"%s %s%s%s",
 			item.icon,
 			item.name,
 			if setBonus(selectedId)
 				then string.format(" 📖+%d%%", math.floor(CollectionSets.BONUS * 100 + 0.5))
+				else "",
+			if nightBonus()
+				then string.format(" 🌙 +%d%%", math.floor(DayNightConfig.NIGHT_SHOP_BONUS * 100 + 0.5))
 				else ""
 		)
 		selectedLabel.TextColor3 = ItemTile.rarityColor(item.rarity)

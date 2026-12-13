@@ -52,7 +52,7 @@ add("aluminumPot", "หม้ออะลูมิเนียมบุบ", "Un
 add("neonSign", "ป้ายไฟนีออนเก่า", "Rare", 260, "💡")
 add("arcadeCabinet", "ตู้เกมหยอดเหรียญ", "Epic", 1800, "🕹️")
 add("brassNoodlePot", "หม้อก๋วยเตี๋ยวทองเหลือง", "Epic", 2000, "🍜")
-add("jukebox", "ตู้เพลงหยอดเหรียญโบราณ", "Legendary", 20000, "📻")
+add("jukebox", "ตู้เพลงหยอดเหรียญโบราณ", "Legendary", 20000, "🎶")
 -- Temple district zone
 add("oldTiffin", "ปิ่นโตสังกะสี", "Common", 8, "🥡")
 add("woodenWindow", "บานหน้าต่างไม้เก่า", "Uncommon", 55, "🪟")
@@ -60,6 +60,11 @@ add("brassLamp", "ตะเกียงทองเหลือง", "Rare", 300
 add("foodCabinet", "ตู้กับข้าวโบราณ", "Rare", 350, "🗄️")
 add("teakChest", "หีบไม้สักโบราณ", "Epic", 2500, "🧰")
 add("lacquerCabinet", "ตู้ลายรดน้ำโบราณ", "Legendary", 25000, "🏮")
+-- Night items (R3): only from digs at night (Config/DayNight NIGHT_ITEM_CHANCE, LootTables.night)
+add("stormLantern", "ตะเกียงเจ้าพายุ", "Rare", 320, "🏮")
+add("transistorRadio", "วิทยุทรานซิสเตอร์โบราณ", "Epic", 2200, "📻")
+add("filmCamera", "กล้องฟิล์มเก่า", "Epic", 2600, "📷")
+add("goldPocketWatch", "นาฬิกาพกทองคำ", "Legendary", 30000, "⌚")
 -- Factory goods (empire level 3): fixed price, never in piles, own page in the collection book
 add("copperCoil", "ม้วนทองแดง", "Uncommon", 800, "🧲")
 add("repairedFan", "พัดลมซ่อมแล้ว", "Uncommon", 450, "🌬️")
@@ -102,6 +107,10 @@ local CATEGORY: { [string]: string } = {
 	foodCabinet = "antique",
 	teakChest = "antique",
 	lacquerCabinet = "antique",
+	stormLantern = "antique",
+	transistorRadio = "electronics",
+	filmCamera = "electronics",
+	goldPocketWatch = "valuable",
 	copperCoil = "metal",
 	repairedFan = "electronics",
 	aluminumBlock = "metal",

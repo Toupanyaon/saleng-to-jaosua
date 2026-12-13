@@ -90,4 +90,9 @@ for _ = 1, 30000 do
 end
 for id, n in hits do
 	assert(math.abs(n / 30000 - 1 / 3) < 0.02, id .. " about a third")
-end
+end -- Dig time with the digSpeed multiplier (R3 night: 0.8).
+assert(DigLogic.digTime(1.5, 1) == 1.5, "speed 1 keeps the tool time")
+assert(math.abs(DigLogic.digTime(1.6, 0.8) - 2) < 1e-9, "night: 1.6 s / 0.8 = 2 s")
+assert(DigLogic.digTime(1.5, 0) == 1.5, "a bad speed falls back to the tool time")
+
+return nil

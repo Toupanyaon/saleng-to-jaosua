@@ -25,6 +25,14 @@ local function tilt(degrees)
 end
 
 -- ตึกแถว: the front edge is at z = 0, the building behind it. 14 wide, 18 deep.
+-- Lights that switch on at night, on each player's screen (DayNightController, R3).
+-- NightKind "lamp": a street lamp head. "window": a house window that glows.
+local function nightLight(part, kind)
+	part:AddTag("NightLight")
+	part:SetAttribute("NightKind", kind)
+	return part
+end
+
 function Props.shophouse(g, x, z, yaw, o)
 	o = o or {}
 	local m = g:sub("Shophouse", x, z, yaw)
@@ -49,9 +57,12 @@ function Props.shophouse(g, x, z, yaw, o)
 		for _, side in { -3.3, 3.3 } do
 			m:box(4.2, 6, 0.3, side, y + 2.4, -0.05, C.woodDark)
 			local lit = o.glow and rand(0, 1) < 0.5
-			m:box(3.4, 5.2, 0.5, side, y + 2.8, -0.05, if lit then C.warm else C.glass, {
+			local pane = m:box(3.4, 5.2, 0.5, side, y + 2.8, -0.05, if lit then C.warm else C.glass, {
 				mat = if lit then "Neon" else "Glass",
 			})
+			if not lit then
+				nightLight(pane, "window")
+			end
 		end
 		m:box(14, 2, 0.25, 0, y + 0.6, -1.3, trim)
 		if rand(0, 1) < 0.6 then
@@ -82,7 +93,7 @@ function Props.woodHouse(g, x, z, yaw)
 	m:box(3.4, 6.6, 0.3, 0, 5.8, -5.6, C.woodDark, { mat = "Wood" })
 	for _, px in { -5.4, 5.4 } do
 		m:box(3.6, 3.8, 0.3, px, 8.2, -5.6, C.woodDark)
-		m:box(1.4, 3.4, 0.5, px - 0.8, 8.4, -5.6, rgb(160, 190, 160))
+		nightLight(m:box(1.4, 3.4, 0.5, px - 0.8, 8.4, -5.6, rgb(160, 190, 160)), "window")
 		m:box(1.4, 3.4, 0.5, px + 0.8, 8.4, -5.6, rgb(160, 190, 160))
 	end
 	for _, px in { -8.6, 8.6 } do
@@ -225,6 +236,8 @@ function Props.lamp(g, x, z, yaw, lit)
 	local head = m:box(1.4, 0.5, 2.4, 0, 16.2, -4.6, C.warm, { mat = "Neon" })
 	if lit then
 		Kit.light(head, C.warm, 34, 1.3)
+	else
+		nightLight(head, "lamp")
 	end
 end
 

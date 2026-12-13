@@ -463,7 +463,7 @@ function HudController:Init()
 		{ Size = UDim2.new(1, -16, 1, -6), Position = UDim2.fromOffset(8, 3), TextColor3 = Theme.goldLight },
 		boostPanel
 	)
-	local tickerPanel = LeftColumn.add(34, 2)
+	local tickerPanel = LeftColumn.add(34, 3)
 	Theme.panel(tickerPanel, Theme.redDeep)
 	-- One line at a fixed size: TextScaled wraps long shop and item names onto two tiny lines.
 	tickerLabel = Theme.label({

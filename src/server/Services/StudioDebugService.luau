@@ -9,6 +9,7 @@
 --   game.Players:GetPlayers()[1]:SetAttribute("DebugChase", "can")  -- you as your own thief
 --   game.Players:GetPlayers()[1]:SetAttribute("DebugData", "House")  -- JSON into DebugDataOut
 --   game.Players:GetPlayers()[1]:SetAttribute("DebugMigrate", 5)  -- pretend a v2 save with 5 workers
+--   game.Players:GetPlayers()[1]:SetAttribute("DebugUnlockZone", "nightMarket")
 -- Live servers never listen to these.
 
 local HttpService = game:GetService("HttpService")
@@ -101,6 +102,15 @@ local function watch(player: Player)
 			Migrate.run(data, function()
 				return 1
 			end, House.roomsList())
+			PlayerStateService:Refresh(player)
+		end
+	end)
+	player:GetAttributeChangedSignal("DebugUnlockZone"):Connect(function()
+		local zoneId = player:GetAttribute("DebugUnlockZone")
+		local data = DataService:Get(player)
+		player:SetAttribute("DebugUnlockZone", nil)
+		if type(zoneId) == "string" and data then
+			data.UnlockedZones[zoneId] = true
 			PlayerStateService:Refresh(player)
 		end
 	end)

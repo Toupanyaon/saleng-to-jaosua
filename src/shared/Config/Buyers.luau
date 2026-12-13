@@ -53,6 +53,8 @@ local byId: { [string]: Buyer } = {
 			copperWire = 1.1,
 			neonSign = 1.2,
 			arcadeCabinet = 1.1,
+			transistorRadio = 1.2,
+			filmCamera = 1,
 		},
 	},
 	antiqueShop = {
@@ -68,6 +70,9 @@ local byId: { [string]: Buyer } = {
 			arcadeCabinet = 1,
 			jukebox = 1,
 			teakChest = 0.8,
+			transistorRadio = 1,
+			filmCamera = 1.1,
+			stormLantern = 1.1,
 		},
 	},
 	goldShop = {
@@ -76,6 +81,7 @@ local byId: { [string]: Buyer } = {
 		prices = {
 			goldNecklace = 1,
 			goldBar = 1,
+			goldPocketWatch = 1,
 		},
 	},
 	brassShop = {
@@ -89,6 +95,7 @@ local byId: { [string]: Buyer } = {
 			teakChest = 1,
 			lacquerCabinet = 1,
 			brassNoodlePot = 1.2,
+			stormLantern = 1,
 		},
 	},
 	-- The far end of the community zone, outside the safe zone: factory goods have to be hauled here.

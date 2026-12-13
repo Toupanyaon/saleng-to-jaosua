@@ -18,6 +18,7 @@ local AchievementLogic = require("../src/shared/Achievements/AchievementLogic")
 local Achievements = require("../src/shared/Config/Achievements")
 local Buyers = require("../src/shared/Config/Buyers")
 local Daily = require("../src/shared/Config/Daily")
+local DayNight = require("../src/shared/Config/DayNight")
 local DigFun = require("../src/shared/Config/DigFun")
 local DigLogic = require("../src/shared/Dig/DigLogic")
 local Empire = require("../src/shared/Config/Empire")
@@ -27,6 +28,9 @@ local Upgrades = require("../src/shared/Config/Upgrades")
 local Zones = require("../src/shared/Config/Zones")
 
 local DAILY_MEAN = (Daily.PRICE_MIN + Daily.PRICE_MAX) / 2
+-- R3: the share of play time that is night. Night-market shops pay +20% at night, so on average
+-- a sale there gets NIGHT_SHOP_BONUS * NIGHT_SHARE more.
+local NIGHT_SHARE = (DayNight.CYCLE - DayNight.DAY_SECONDS) / DayNight.CYCLE
 
 local Progression = {}
 
@@ -38,6 +42,9 @@ function Progression.bestPrice(itemId: string, unlocked: { [string]: boolean }):
 			for _, shopId in zone.shops do
 				local factor = Buyers.byId[shopId].prices[itemId]
 				if factor then
+					if table.find(DayNight.NIGHT_SHOPS, shopId) then
+						factor *= 1 + DayNight.NIGHT_SHOP_BONUS * NIGHT_SHARE
+					end
 					best = math.max(best, Items.byId[itemId].value * factor * DAILY_MEAN)
 				end
 			end
@@ -249,7 +256,17 @@ function Progression.simulate(maxHours: number, overrides: Overrides?): { Event 
 		local v = Upgrades.vehicles[vehicle]
 		local b = Upgrades.bags[bag]
 		local items = math.min(v.capacity, CYCLE_CAP)
-		local seconds = items * (Upgrades.tools[tool].digTime + MOVE_SECONDS_PER_DIG)
+		-- R3 night (NIGHT_SHARE of the clock): luck x1.5, digs take 1 / 0.8 as long, and a few digs
+		-- give a night item instead. Night digs are slower, so fewer of the digs fall at night.
+		local daySecondsPerDig = Upgrades.tools[tool].digTime + MOVE_SECONDS_PER_DIG
+		local nightSecondsPerDig = Upgrades.tools[tool].digTime / DayNight.NIGHT_DIG_SPEED + MOVE_SECONDS_PER_DIG
+		local nightDigShare = (NIGHT_SHARE / nightSecondsPerDig)
+			/ (NIGHT_SHARE / nightSecondsPerDig + (1 - NIGHT_SHARE) / daySecondsPerDig)
+		local nightLuck = luck * DayNight.NIGHT_LUCK
+		local bestNight = (1 - DayNight.NIGHT_ITEM_CHANCE) * Progression.evPerDig(bestEntries, nightLuck, unlocked)
+			+ DayNight.NIGHT_ITEM_CHANCE * Progression.evPerDig(LootTables.night, nightLuck, unlocked)
+		local secondsPerDig = (1 - nightDigShare) * daySecondsPerDig + nightDigShare * nightSecondsPerDig
+		local seconds = items * secondsPerDig
 			+ math.ceil(items / b.capacity) * LOAD_SECONDS
 			+ 2 * SHOP_DISTANCE / v.maxSpeed
 			+ SELL_SECONDS
@@ -274,7 +291,8 @@ function Progression.simulate(maxHours: number, overrides: Overrides?): { Event 
 			return Items.byId[id].value
 		end)
 		local extra = DigLogic.expectedExtra(best, pileAverage, DigFun)
-		local earned = items * (best + extra) + bigRolls * (bestBig - best) + workerItems * each
+		local perDig = (1 - nightDigShare) * best + nightDigShare * bestNight
+		local earned = items * (perDig + extra) + bigRolls * (bestBig - best) + workerItems * each
 		cash += earned
 		local rare, epic, legendary = findChances(bestEntries, luck)
 		stats.digs += items

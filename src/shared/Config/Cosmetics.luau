@@ -193,6 +193,13 @@ local byId: { [string]: Cosmetic } = {
 		icon = "🛕",
 		buyable = false,
 	},
+	titleSetNight = {
+		id = "titleSetNight",
+		name = "ราชาราตรี",
+		kind = "title",
+		icon = "🌙",
+		buyable = false,
+	},
 	titleSetFactory = {
 		id = "titleSetFactory",
 		name = "นายช่างโรงงาน",
@@ -251,6 +258,7 @@ return {
 		"titleSetCommunity",
 		"titleSetNightMarket",
 		"titleSetTemple",
+		"titleSetNight",
 		"titleSetFactory",
 		"titleSetSongkran2027",
 		"titleBoss",

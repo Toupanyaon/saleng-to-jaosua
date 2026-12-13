@@ -29,6 +29,15 @@ function DigLogic.expired(last: number?, now: number, window: number): boolean
 	return last == nil or now - last > window
 end
 
+-- Seconds one dig takes: the tool's dig time divided by the digSpeed multiplier
+-- (night: 0.8, so 25% longer). A speed of 0 or less is treated as 1.
+function DigLogic.digTime(toolDigTime: number, digSpeed: number): number
+	if digSpeed <= 0 then
+		return toolDigTime
+	end
+	return toolDigTime / digSpeed
+end
+
 -- True with probability `chance`, from one number of `rand` (in [0, 1)).
 function DigLogic.roll(rand: () -> number, chance: number): boolean
 	return rand() < chance

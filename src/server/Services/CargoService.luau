@@ -15,6 +15,8 @@ local CargoLogic = require(Shared.Cargo.CargoLogic)
 local SetLogic = require(Shared.Collection.SetLogic)
 local CrewLogic = require(Shared.Social.CrewLogic)
 local Daily = require(Shared.Config.Daily)
+local DayNightConfig = require(Shared.Config.DayNight)
+local Multipliers = require(Shared.Economy.Multipliers)
 local DailyLogic = require(Shared.Daily.DailyLogic)
 local Items = require(Shared.Config.Items)
 local NumberFormat = require(Shared.Economy.NumberFormat)
@@ -106,12 +108,26 @@ function CargoService:MarkFound(player: Player, itemId: string)
 	)
 end
 
--- The cash multiplier for selling one item: the player's bonuses, plus +10% (a "set:<id>" Source)
--- when the item's collection-book set is done. Returns a lookup for one sale.
-function CargoService:SaleMultiplier(player: Player): (string) -> number
+-- Sources that apply to every sale at this shop: night-market shops pay +20% at night (R3).
+function CargoService:ShopSources(_player: Player, buyerId: string): { Multipliers.Source }
+	local sources: { Multipliers.Source } = {}
+	if Clock.isNight() and table.find(DayNightConfig.NIGHT_SHOPS, buyerId) then
+		table.insert(
+			sources,
+			{ id = "night:shop", stat = "cash", kind = "mult", value = 1 + DayNightConfig.NIGHT_SHOP_BONUS }
+		)
+	end
+	return sources
+end
+
+-- The cash multiplier for selling one item at `buyerId`: the player's bonuses, the shop's
+-- (ShopSources), plus +10% (a "set:<id>" Source) when the item's collection-book set is done.
+-- Returns a lookup for one sale.
+function CargoService:SaleMultiplier(player: Player, buyerId: string): (string) -> number
 	local data = DataService:Get(player)
 	local done = if data then data.CollectionSets else {}
-	local plain = BonusService:Compute(player, "cash")
+	local shop = CargoService:ShopSources(player, buyerId)
+	local plain = BonusService:ComputeWith(player, "cash", shop)
 	local bySet: { [string]: number } = {}
 	return function(itemId: string): number
 		local setId = CollectionSetService:SetOf(itemId)
@@ -120,6 +136,9 @@ function CargoService:SaleMultiplier(player: Player): (string) -> number
 		end
 		if not bySet[setId] then
 			local extra = SetLogic.saleSources(itemId, { [itemId] = setId }, done, CollectionSets.BONUS)
+			for _, source in shop do
+				table.insert(extra, source)
+			end
 			bySet[setId] = BonusService:ComputeWith(player, "cash", extra)
 		end
 		return bySet[setId]
@@ -177,7 +196,7 @@ function CargoService:SellSelected(
 		return 0, 0, 0
 	end
 	local basePrice = priceAt(buyerId)
-	local multiplierOf = CargoService:SaleMultiplier(player)
+	local multiplierOf = CargoService:SaleMultiplier(player, buyerId)
 	-- Each item's price with its own bonuses (a finished set adds +10% to its items only).
 	local function priceOf(itemId: string): number?
 		local price = basePrice(itemId)

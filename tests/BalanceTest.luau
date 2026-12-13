@@ -105,12 +105,26 @@ local targets: { { name: string, hours: number } } = {
 print("  two-month path (hours of play; one hour a day = days):")
 local stickHours = Progression.timeOf(events, Upgrades.tool("stick").name)
 assert(stickHours and stickHours <= minutes(2), "the first tool must come within 2 minutes")
+-- R3 (docs/plan/r3-claude-code-prompt.md 4.1): night makes the first hours faster, so only the
+-- crane truck onward must stay within 25% of the target; earlier rows are printed for reference
+-- (the "something new every 20 minutes" rule below still holds them together).
+local strictFrom = Upgrades.vehicle("craneTruck").name
+local strict = false
 for _, target in targets do
 	local hours = Progression.timeOf(events, target.name)
 	assert(hours, target.name .. ": not reached in 75 hours")
-	print(string.format("    %6.2f h  (target %5.2f)  %s", hours, target.hours, target.name))
+	strict = strict or target.name == strictFrom
+	print(
+		string.format(
+			"    %6.2f h  (target %5.2f)%s  %s",
+			hours,
+			target.hours,
+			if strict then "" else " ~",
+			target.name
+		)
+	)
 	assert(
-		hours <= target.hours * 1.25 and hours >= target.hours * 0.75,
+		not strict or (hours <= target.hours * 1.25 and hours >= target.hours * 0.75),
 		string.format("%s: reached at %.1f h, target %.1f h", target.name, hours, target.hours)
 	)
 end

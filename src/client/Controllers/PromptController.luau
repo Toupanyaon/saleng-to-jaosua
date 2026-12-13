@@ -14,7 +14,10 @@
 -- when it is shown, and a later change makes the bar finish only part-way.
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
+
+local DigLogic = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Dig"):WaitForChild("DigLogic"))
 
 local player = Players.LocalPlayer
 
@@ -24,9 +27,14 @@ local PromptController = {}
 
 local digPrompts: { [ProximityPrompt]: boolean } = {}
 
+-- The tool's dig time divided by the digSpeed bonus (night is slower), like the server's cooldown.
 local function currentDigTime(): number?
 	local digTime = player:GetAttribute("DigTime")
-	return if type(digTime) == "number" then digTime else nil
+	local speed = player:GetAttribute("DigSpeed")
+	if type(digTime) ~= "number" then
+		return nil
+	end
+	return DigLogic.digTime(digTime, if type(speed) == "number" then speed else 1)
 end
 
 local function applyDigTime(prompt: ProximityPrompt)
@@ -149,11 +157,13 @@ function PromptController:Start()
 		watchPlayer(other)
 	end
 
-	player:GetAttributeChangedSignal("DigTime"):Connect(function()
+	local function applyAll()
 		for prompt in digPrompts do
 			applyDigTime(prompt)
 		end
-	end)
+	end
+	player:GetAttributeChangedSignal("DigTime"):Connect(applyAll)
+	player:GetAttributeChangedSignal("DigSpeed"):Connect(applyAll)
 end
 
 return PromptController

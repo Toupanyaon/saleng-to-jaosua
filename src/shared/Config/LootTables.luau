@@ -152,6 +152,15 @@ end
 return {
 	piles = piles,
 
+	-- Night items (R3): at night a normal pile's dig has Config/DayNight NIGHT_ITEM_CHANCE to give
+	-- one of these instead. Counted for pity like any Rare+ find.
+	night = {
+		{ id = "stormLantern", weight = 60, luckScaled = true },
+		{ id = "transistorRadio", weight = 25, luckScaled = true },
+		{ id = "filmCamera", weight = 13, luckScaled = true },
+		{ id = "goldPocketWatch", weight = 2, luckScaled = true },
+	} :: { Entry },
+
 	-- What is inside an old safe, rolled the moment one is found.
 	safe = {
 		{ id = "emptyPaper", weight = 60 },

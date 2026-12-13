@@ -11,6 +11,7 @@ local suites = {
 	"BuyersTest",
 	"CollectionLogicTest",
 	"GameDayTest",
+	"DayNightTest",
 	"MigrateTest",
 	"DailyLogicTest",
 	"ZoneTest",

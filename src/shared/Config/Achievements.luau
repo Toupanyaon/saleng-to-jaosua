@@ -36,6 +36,7 @@ local STATS = {
 	questDays = "วันที่ทำเควสครบ",
 	crews = "ตั้งแก๊ง",
 	recovered = "ทวงของคืน",
+	nightDigs = "คุ้ยตอนกลางคืน", -- R3
 }
 
 -- Thresholds are placed with tests/Progression so something new comes at least every 20 minutes in

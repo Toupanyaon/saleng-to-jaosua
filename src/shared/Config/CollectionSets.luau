@@ -62,6 +62,13 @@ return {
 			items = { "oldTiffin", "woodenWindow", "brassLamp", "foodCabinet", "teakChest", "lacquerCabinet" },
 		},
 		{
+			id = "night",
+			name = "กลางคืน",
+			icon = "🌙",
+			title = "titleSetNight",
+			items = { "stormLantern", "transistorRadio", "filmCamera", "goldPocketWatch" },
+		},
+		{
 			id = "factory",
 			name = "โรงงาน",
 			icon = "🏭",

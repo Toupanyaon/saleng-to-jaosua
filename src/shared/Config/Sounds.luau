@@ -77,6 +77,9 @@ return {
 			{ RUSTLE, 12, 0.16, 1.2 },
 			{ RUSTLE, 9, 0.24, 1 },
 		},
+		-- R3 day/night: a falling evening phrase, and a bright rising morning one.
+		nightfall = tune(PLUCK, 0.16, 0.45, { 12, 9, 7, 4, 0 }),
+		daybreak = tune(PLUCK, 0.1, 0.45, { 0, 4, 7, 12, 16, 19 }),
 		stolen = tune(PLUCK, 0.12, 0.5, { 4, 1, -3 }),
 		error = tune(PLUCK, 0.1, 0.35, { -2, -7 }),
 

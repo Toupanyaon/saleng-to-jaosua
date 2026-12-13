@@ -121,7 +121,7 @@ local function refresh()
 end
 
 function ServerEventController:Init()
-	banner = LeftColumn.add(34, 3)
+	banner = LeftColumn.add(34, 4)
 	banner.Visible = false
 	Theme.panel(banner, Theme.redDeep)
 	label = Theme.label({

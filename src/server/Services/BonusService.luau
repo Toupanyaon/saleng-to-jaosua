@@ -12,12 +12,14 @@ local DevProducts = require(Shared.Config.DevProducts)
 local GamePasses = require(Shared.Config.GamePasses)
 local Multipliers = require(Shared.Economy.Multipliers)
 local Daily = require(Shared.Config.Daily)
+local DayNightConfig = require(Shared.Config.DayNight)
 local ServerEventLogic = require(Shared.Events.ServerEventLogic)
 local ServerEvents = require(Shared.Config.ServerEvents)
 local Social = require(Shared.Config.Social)
 local SocialLogic = require(Shared.Social.SocialLogic)
 local Upgrades = require(Shared.Config.Upgrades)
 
+local Clock = require(script.Parent.Parent.Clock)
 local DataService = require(script.Parent.DataService)
 local FriendService = require(script.Parent.FriendService)
 local PlayerEvents = require(script.Parent.Parent.PlayerEvents)
@@ -93,6 +95,14 @@ function BonusService:GetSources(player: Player): { Multipliers.Source }
 	if ServerEventLogic.active(Workspace:GetAttribute("RainEndsAt"), Workspace:GetServerTimeNow()) then
 		table.insert(sources, { id = "rain", stat = "luck", kind = "mult", value = ServerEvents.RAIN_LUCK })
 	end
+	-- Night (R3): more luck, slower digging.
+	if Clock.isNight() then
+		table.insert(sources, { id = "night", stat = "luck", kind = "mult", value = DayNightConfig.NIGHT_LUCK })
+		table.insert(
+			sources,
+			{ id = "night", stat = "digSpeed", kind = "mult", value = DayNightConfig.NIGHT_DIG_SPEED }
+		)
+	end
 	local friends = SocialLogic.friendBonus(FriendService:Count(player), Social.FRIEND_BONUS, Social.FRIEND_BONUS_MAX)
 	if friends > 0 then
 		table.insert(sources, { id = "friends", stat = "cash", kind = "add", value = friends })
@@ -164,6 +174,8 @@ function BonusService:Start()
 					player:SetAttribute("LuckPotion", data.Potions.luck)
 					player:SetAttribute("CashPotion", data.Potions.cash)
 					player:SetAttribute("LuckTotal", BonusService:Compute(player, "luck"))
+					-- Dig prompts hold for DigTime / DigSpeed (PromptController).
+					player:SetAttribute("DigSpeed", BonusService:Compute(player, "digSpeed"))
 				end
 			end
 		end
