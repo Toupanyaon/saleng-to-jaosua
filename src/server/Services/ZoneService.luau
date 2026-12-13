@@ -21,6 +21,7 @@ local PlayerStateService = require(script.Parent.PlayerStateService)
 local VehicleService = require(script.Parent.VehicleService)
 local Analytics = require(script.Parent.Parent.Analytics)
 local Net = require(script.Parent.Parent.Net)
+local PlayerEvents = require(script.Parent.Parent.PlayerEvents)
 
 local VOLUME_TAG = "ZoneVolume"
 local GATE_TAG = "ZoneGate"
@@ -138,6 +139,7 @@ local function onUnlockZone(player: Player, zoneId: unknown)
 	Analytics.progress(player, "zones", table.find(Zones.order, zone.id) or 0, zone.id)
 	PlayerStateService:Refresh(player)
 	Net.ZoneUnlocked:FireClient(player, zone.id)
+	PlayerEvents.fire("zone", player, zone.id)
 	Net.Notify:FireAllClients(
 		string.format("📢 %s ปลดล็อกโซน%s %s!", player.DisplayName, zone.name, zone.icon),
 		"Rare"

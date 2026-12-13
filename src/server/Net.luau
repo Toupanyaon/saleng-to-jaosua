@@ -65,6 +65,13 @@ return {
 	-- R3 worker house (HouseService)
 	OpenHouse = event("OpenHouse"),
 	HouseAction = event("HouseAction"),
+	-- R3 villagers (VillagerService): client -> server talk (villagerId) and dialog buttons
+	-- (villagerId, "accept" | "handIn" | "cancel"); server -> client the dialog (JSON) and a
+	-- finished request (villagerId, cash, level before, level after).
+	VillagerTalk = event("VillagerTalk"),
+	VillagerAction = event("VillagerAction"),
+	VillagerDialog = event("VillagerDialog"),
+	VillagerReward = event("VillagerReward"),
 	-- Friends: client asks for a crew action ("create" | "invite" userId | "accept" crewId |
 	-- "decline" | "leave" | "kick" userId); server shows an invite (crewId, inviter's name);
 	-- client chooses who may ride their vehicle (true = anyone, false = crew and friends).

@@ -19,6 +19,8 @@ local LootTables = require(Shared.Config.LootTables)
 local DayNightConfig = require(Shared.Config.DayNight)
 local Multipliers = require(Shared.Economy.Multipliers)
 local Upgrades = require(Shared.Config.Upgrades)
+local VillagerLogic = require(Shared.Villagers.VillagerLogic)
+local Villagers = require(Shared.Config.Villagers)
 local WeightedTable = require(Shared.Loot.WeightedTable)
 
 local BonusService = require(script.Parent.BonusService)
@@ -243,6 +245,7 @@ local function findNormal(player: Player, pile: Pile, extra: { Multipliers.Sourc
 
 	local granted = Items.byId[grantId]
 	local rank = Items.RARITY_ORDER[granted.rarity]
+	PlayerEvents.fire("find", player, grantId) -- villager requests and the story (not steals)
 	-- Lifetime counters for achievements (AchievementService).
 	if safeContentId then
 		PlayerEvents.fire("stat", player, "safes", 1)
@@ -267,6 +270,17 @@ local function findNormal(player: Player, pile: Pile, extra: { Multipliers.Sourc
 	if granted.rarity == "Legendary" then
 		Net.Notify:FireAllClients(string.format("📢 %s เจอ %s!", player.DisplayName, granted.name), "Legendary")
 	end
+end
+
+-- Friendship perks (R3 S3): ป้าศรี lengthens the combo window, ตาเปี๊ยก adds double-dig chance,
+-- น้องบอล at level 5 adds luck on lucky piles.
+local function friendLevel(player: Player, villagerId: string): number
+	local data = DataService:Get(player)
+	return VillagerLogic.levelIn(data and data.Villagers :: any, villagerId, Villagers.LEVEL_POINTS)
+end
+
+local function comboWindow(player: Player): number
+	return DigFun.COMBO_WINDOW + VillagerLogic.perk(Villagers, "auntSri", friendLevel(player, "auntSri"))
 end
 
 -- Studio only: Workspace attribute "DebugNightItemChance" (0..1) overrides the night item chance.
@@ -311,19 +325,29 @@ local function onDig(player: Player, pile: Pile)
 	local combo = combos[player] or { count = 0, last = nil }
 	combos[player] = combo
 	local isBig
-	combo.count, isBig = DigLogic.comboStep(combo.count, combo.last, now, DigFun.COMBO_WINDOW, DigFun.COMBO_EVERY)
+	local window = comboWindow(player)
+	combo.count, isBig = DigLogic.comboStep(combo.count, combo.last, now, window, DigFun.COMBO_EVERY)
 	combo.last = now
 	player:SetAttribute("Combo", combo.count)
-	player:SetAttribute("ComboUntil", Workspace:GetServerTimeNow() + DigFun.COMBO_WINDOW)
+	player:SetAttribute("ComboUntil", Workspace:GetServerTimeNow() + window)
 	local extra: { Multipliers.Source } = {}
 	if isBig then
 		table.insert(extra, { id = "combo:big", stat = "luck", kind = "mult", value = DigFun.COMBO_LUCK })
 		Net.DigBonus:FireClient(player, "big", combo.count - 1, pile.part.Position)
 	end
 	if pile.luckyToken then
-		table.insert(extra, { id = "luckyPile", stat = "luck", kind = "mult", value = DigFun.LUCKY_LUCK })
+		local value = DigFun.LUCKY_LUCK + VillagerLogic.luckyBonus(Villagers, friendLevel(player, "nongBall"))
+		table.insert(extra, { id = "luckyPile", stat = "luck", kind = "mult", value = value })
 	end
 	local firstDig = data.TotalDigs == 0
+	-- Villager requests and the story count digs (VillagerService).
+	PlayerEvents.fire("dig", player, {
+		pileType = pile.pileType,
+		lucky = pile.luckyToken ~= nil,
+		combo = combo.count,
+		zone = (ZoneService:ZoneAt(pile.part.Position) or { id = "community" }).id,
+		night = Clock.isNight(),
+	})
 
 	-- Daily quest progress (digs only; steals don't count).
 	DailyService:Progress(player, "dig", 1)
@@ -348,7 +372,9 @@ local function onDig(player: Player, pile: Pile)
 			PlayerEvents.fire("stat", player, "nightDigs", 1)
 		end
 		findNormal(player, pile, extra, false, nightItem)
-		if not firstDig and DigLogic.roll(rand, DigFun.DOUBLE_CHANCE) then
+		local doubleChance = DigFun.DOUBLE_CHANCE
+			+ VillagerLogic.perk(Villagers, "taPiak", friendLevel(player, "taPiak"))
+		if not firstDig and DigLogic.roll(rand, doubleChance) then
 			task.delay(0.7, function()
 				if player.Parent == Players and DataService:Get(player) then
 					findNormal(player, pile, extra, true)
@@ -511,10 +537,11 @@ function ScrapService:Start()
 		if not combo then
 			return
 		end
-		local kept = DigLogic.keepAlive(combo.last, os.clock(), DigFun.COMBO_WINDOW)
+		local window = comboWindow(player)
+		local kept = DigLogic.keepAlive(combo.last, os.clock(), window)
 		if kept ~= combo.last then
 			combo.last = kept
-			player:SetAttribute("ComboUntil", Workspace:GetServerTimeNow() + DigFun.COMBO_WINDOW)
+			player:SetAttribute("ComboUntil", Workspace:GetServerTimeNow() + window)
 		end
 	end)
 

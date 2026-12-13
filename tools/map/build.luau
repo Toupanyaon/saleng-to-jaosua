@@ -295,6 +295,28 @@ for _, gate in { { "nightMarket", 160 }, { "temple", 400 } } do
 	tagged("ZoneGate", part, { ZoneId = gate[1] })
 end
 
+-- Villagers' walks (R3 S3): closed loops on the road, checked clear of scenery. Each point is a
+-- transparent part with VillagerId and Order; Route "community" is taPiak's walk for players who
+-- have not unlocked the temple district yet. jeMuay paces in front of a night-market stall.
+local VILLAGER_PATHS = {
+	{ "uncleLek", "main", { { 26, 48 }, { 194, 48 }, { 194, 72 }, { 26, 72 } } },
+	{ "auntSri", "main", { { -26, 48 }, { -194, 48 }, { -194, 72 }, { -26, 72 } } },
+	{ "nongBall", "main", { { 38, 4 }, { 72, 4 }, { 72, 24 }, { 38, 24 } } },
+	{ "jeMuay", "main", { { 56, 237 }, { 68, 237 } } },
+	{ "taPiak", "main", { { -10, 60 }, { -10, 486 }, { 10, 486 }, { 10, 60 } } },
+	{ "taPiak", "community", { { -10, 60 }, { -10, 150 }, { 10, 150 }, { 10, 60 } } },
+}
+for _, path in VILLAGER_PATHS do
+	local id, route, points = path[1], path[2], path[3]
+	for order, point in points do
+		local part = core:box(1, 1, 1, point[1], 0, point[2], C.white, {
+			transparency = 1,
+			name = string.format("VillagerPath_%s_%s_%d", id, route, order),
+		})
+		tagged("VillagerPath", part, { VillagerId = id, Order = order, Route = route })
+	end
+end
+
 -- Scenery -----------------------------------------------------------------------------------------
 community(map)
 nightMarket(map)

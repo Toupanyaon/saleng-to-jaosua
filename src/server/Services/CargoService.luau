@@ -16,6 +16,8 @@ local SetLogic = require(Shared.Collection.SetLogic)
 local CrewLogic = require(Shared.Social.CrewLogic)
 local Daily = require(Shared.Config.Daily)
 local DayNightConfig = require(Shared.Config.DayNight)
+local VillagerLogic = require(Shared.Villagers.VillagerLogic)
+local Villagers = require(Shared.Config.Villagers)
 local Multipliers = require(Shared.Economy.Multipliers)
 local DailyLogic = require(Shared.Daily.DailyLogic)
 local Items = require(Shared.Config.Items)
@@ -108,9 +110,23 @@ function CargoService:MarkFound(player: Player, itemId: string)
 	)
 end
 
--- Sources that apply to every sale at this shop: night-market shops pay +20% at night (R3).
-function CargoService:ShopSources(_player: Player, buyerId: string): { Multipliers.Source }
+-- Sources that apply to every sale at this shop: night-market shops pay +20% at night (R3), and
+-- เจ๊หมวย's friendship adds to the antique and gold shops.
+function CargoService:ShopSources(player: Player, buyerId: string): { Multipliers.Source }
 	local sources: { Multipliers.Source } = {}
+	-- Friends with เจ๊หมวย (R3 S3): +2% per level at the antique and gold shops.
+	if table.find(Villagers.PERK_SHOPS, buyerId) then
+		local data = DataService:Get(player)
+		local level = VillagerLogic.levelIn(data and data.Villagers :: any, "jeMuay", Villagers.LEVEL_POINTS)
+		if level > 0 then
+			table.insert(sources, {
+				id = "villager:jeMuay",
+				stat = "cash",
+				kind = "add",
+				value = VillagerLogic.perk(Villagers, "jeMuay", level),
+			})
+		end
+	end
 	if Clock.isNight() and table.find(DayNightConfig.NIGHT_SHOPS, buyerId) then
 		table.insert(
 			sources,
@@ -211,7 +227,7 @@ function CargoService:SellSelected(
 	local earned = math.floor(paidBag + paidVehicle)
 	local kept = CargoService:PaySale(player, earned)
 	if soldBag + soldVehicle > 0 then
-		PlayerEvents.fire("sell", player)
+		PlayerEvents.fire("sell", player, buyerId, earned)
 	end
 	return soldBag + soldVehicle, earned, kept
 end

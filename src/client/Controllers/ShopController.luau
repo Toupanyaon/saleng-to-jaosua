@@ -4,6 +4,7 @@
 -- The player picks an item and a quantity, or sells everything the shop accepts.
 -- The client only sends (shop, { itemId = count }); the server re-checks all of it and sets prices.
 
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -17,7 +18,9 @@ local CollectionSets = require(Config:WaitForChild("CollectionSets"))
 local DayNightConfig = require(Config:WaitForChild("DayNight"))
 local Events = require(Config:WaitForChild("Events"))
 local Items = require(Config:WaitForChild("Items"))
+local Villagers = require(Config:WaitForChild("Villagers"))
 local SetLogic = require(Shared:WaitForChild("Collection"):WaitForChild("SetLogic"))
+local VillagerLogic = require(Shared:WaitForChild("Villagers"):WaitForChild("VillagerLogic"))
 local NumberFormat = require(Shared:WaitForChild("Economy"):WaitForChild("NumberFormat"))
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -92,6 +95,17 @@ local function nightBonus(): boolean
 		and DayClock.isNight()
 end
 
+-- Friends with เจ๊หมวย (R3 S3): the antique and gold shops pay +2% per level (shown as 💛).
+local function friendBonus(): number
+	if not currentBuyerId or not table.find(Villagers.PERK_SHOPS, currentBuyerId) then
+		return 0
+	end
+	local raw = player:GetAttribute("VillagerState")
+	local ok, state = pcall(HttpService.JSONDecode, HttpService, if type(raw) == "string" then raw else "")
+	local muay = ok and state and state.villagers and state.villagers.jeMuay
+	return VillagerLogic.perk(Villagers, "jeMuay", if muay then muay.level else 0)
+end
+
 local function refresh()
 	if not window.frame.Visible then
 		return
@@ -144,8 +158,9 @@ local function refresh()
 		local item = Items.byId[selectedId]
 		local owned = have[selectedId]
 		quantity = math.clamp(quantity, 1, owned)
+		local friend = friendBonus()
 		selectedLabel.Text = string.format(
-			"%s %s%s%s",
+			"%s %s%s%s%s",
 			item.icon,
 			item.name,
 			if setBonus(selectedId)
@@ -153,7 +168,8 @@ local function refresh()
 				else "",
 			if nightBonus()
 				then string.format(" 🌙 +%d%%", math.floor(DayNightConfig.NIGHT_SHOP_BONUS * 100 + 0.5))
-				else ""
+				else "",
+			if friend > 0 then string.format(" 💛 +%d%%", math.floor(friend * 100 + 0.5)) else ""
 		)
 		selectedLabel.TextColor3 = ItemTile.rarityColor(item.rarity)
 		qtyLabel.Text = string.format("%d / %d", quantity, owned)

@@ -82,6 +82,9 @@ return {
 		daybreak = tune(PLUCK, 0.1, 0.45, { 0, 4, 7, 12, 16, 19 }),
 		stolen = tune(PLUCK, 0.12, 0.5, { 4, 1, -3 }),
 		error = tune(PLUCK, 0.1, 0.35, { -2, -7 }),
+		-- R3 villagers: a soft blip while dialog text types, and a friendship level up.
+		talk = tune(PLUCK, 0, 0.12, { 19 }),
+		friend = tune(PLUCK, 0.09, 0.5, { 12, 16, 19, 24, 28, 31 }),
 
 		-- Horns (Config/Cosmetics ids)
 		hornTuktuk = with(buzz(-3, 0, 0.28), buzz(-3, 0.42, 0.28)),

@@ -10,6 +10,7 @@
 --   game.Players:GetPlayers()[1]:SetAttribute("DebugData", "House")  -- JSON into DebugDataOut
 --   game.Players:GetPlayers()[1]:SetAttribute("DebugMigrate", 5)  -- pretend a v2 save with 5 workers
 --   game.Players:GetPlayers()[1]:SetAttribute("DebugUnlockZone", "nightMarket")
+--   game.Players:GetPlayers()[1]:SetAttribute("DebugVillager", "auntSri:15")   (or "auntSri:clear")
 -- Live servers never listen to these.
 
 local HttpService = game:GetService("HttpService")
@@ -28,6 +29,7 @@ local DataService = require(script.Parent.DataService)
 local PlayerStateService = require(script.Parent.PlayerStateService)
 local StealService = require(script.Parent.StealService)
 local VehicleService = require(script.Parent.VehicleService)
+local PlayerEvents = require(script.Parent.Parent.PlayerEvents)
 
 local StudioDebugService = {}
 
@@ -112,7 +114,30 @@ local function watch(player: Player)
 		if type(zoneId) == "string" and data then
 			data.UnlockedZones[zoneId] = true
 			PlayerStateService:Refresh(player)
+			PlayerEvents.fire("zone", player, zoneId)
 		end
+	end)
+	-- "villagerId:points" sets friendship points; "villagerId:clear" ends the request cooldown.
+	player:GetAttributeChangedSignal("DebugVillager"):Connect(function()
+		local raw = player:GetAttribute("DebugVillager")
+		local data = DataService:Get(player)
+		player:SetAttribute("DebugVillager", nil)
+		if type(raw) ~= "string" or not data then
+			return
+		end
+		local id, value = string.match(raw, "^(%w+):(%w+)$")
+		if not id then
+			return
+		end
+		local state = data.Villagers[id] or { Points = 0, RequestProgress = 0, CooldownUntil = 0 }
+		data.Villagers[id] = state
+		if value == "clear" then
+			state.CooldownUntil = 0
+		elseif tonumber(value) then
+			state.Points = tonumber(value) :: number
+		end
+		PlayerEvents.fire("zone", player, "")
+		PlayerStateService:Refresh(player) -- the house's rate shows ลุงเหล็ก's perk
 	end)
 	player:GetAttributeChangedSignal("DebugClearBag"):Connect(function()
 		local data = DataService:Get(player)

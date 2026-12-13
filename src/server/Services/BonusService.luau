@@ -18,6 +18,8 @@ local ServerEvents = require(Shared.Config.ServerEvents)
 local Social = require(Shared.Config.Social)
 local SocialLogic = require(Shared.Social.SocialLogic)
 local Upgrades = require(Shared.Config.Upgrades)
+local VillagerLogic = require(Shared.Villagers.VillagerLogic)
+local Villagers = require(Shared.Config.Villagers)
 
 local Clock = require(script.Parent.Parent.Clock)
 local DataService = require(script.Parent.DataService)
@@ -69,6 +71,16 @@ function BonusService:GetSources(player: Player): { Multipliers.Source }
 		end
 		if data.Potions.cash > 0 then
 			table.insert(sources, { id = "potion:cash", stat = "cash", kind = "mult", value = Daily.POTION_MULTIPLIER })
+		end
+		-- Friends with ลุงเหล็ก (R3 S3): workers work faster.
+		local lek = VillagerLogic.levelIn(data.Villagers :: any, "uncleLek", Villagers.LEVEL_POINTS)
+		if lek > 0 then
+			table.insert(sources, {
+				id = "villager:uncleLek",
+				stat = "afkIncome",
+				kind = "add",
+				value = VillagerLogic.perk(Villagers, "uncleLek", lek),
+			})
 		end
 	end
 	if BonusService:Owns(player, "doubleCash") then

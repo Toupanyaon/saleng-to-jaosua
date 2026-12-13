@@ -1,8 +1,10 @@
 --!strict
--- Daily windows: the "📜 เควส" window (three quests from NPCs, progress, claim/deliver) and the
--- 7-day login streak window (opened by the server with ShowDaily, or from the quest window).
--- Reads the QuestState / DailyState JSON attributes published by DailyService. Display only:
--- every button just sends a request the server re-checks.
+-- Daily windows: the "📜 เควส" window and the 7-day login streak window (opened by the server
+-- with ShowDaily, or from the quest window). The quest window has tabs:
+--   รายวัน    three quests from NPCs, progress, claim/deliver (QuestState / DailyState, DailyService)
+--   ชาวบ้าน   friendship with each villager, the request held and a cancel button (R3 S3,
+--             VillagerState from VillagerService)
+-- Display only: every button just sends a request the server re-checks.
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -10,6 +12,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Daily = require(Shared:WaitForChild("Config"):WaitForChild("Daily"))
+local VillagerLogic = require(Shared:WaitForChild("Villagers"):WaitForChild("VillagerLogic"))
+local Villagers = require(Shared:WaitForChild("Config"):WaitForChild("Villagers"))
+local Zones = require(Shared:WaitForChild("Config"):WaitForChild("Zones"))
 local GameDay = require(Shared:WaitForChild("Time"):WaitForChild("GameDay"))
 local NumberFormat = require(Shared:WaitForChild("Economy"):WaitForChild("NumberFormat"))
 
@@ -18,9 +23,13 @@ local ShowDaily = Remotes:WaitForChild("ShowDaily") :: RemoteEvent
 local ClaimDaily = Remotes:WaitForChild("ClaimDaily") :: RemoteEvent
 local ClaimQuest = Remotes:WaitForChild("ClaimQuest") :: RemoteEvent
 local DeliverQuest = Remotes:WaitForChild("DeliverQuest") :: RemoteEvent
+local VillagerAction = Remotes:WaitForChild("VillagerAction") :: RemoteEvent
+
+local Workspace = game:GetService("Workspace")
 
 local UI = script.Parent.Parent:WaitForChild("UI")
 local BottomBar = require(UI:WaitForChild("BottomBar"))
+local DayClock = require(UI:WaitForChild("DayClock"))
 local Theme = require(UI:WaitForChild("Theme"))
 local Window = require(UI:WaitForChild("Window"))
 
@@ -41,6 +50,10 @@ local DailyController = {}
 
 local questWindow: Window.Window
 local questList: ScrollingFrame
+local dailyPage: Frame
+local villagerPage: ScrollingFrame
+local tabButtons: { [string]: TextButton } = {}
+local currentTab = "daily"
 local questFooter: TextLabel
 local dailyButton: TextButton
 local dot: Frame
@@ -159,8 +172,13 @@ local function renderQuests()
 
 	local daily = decode("DailyState")
 	local dailyReady = daily ~= nil and daily.canClaim == true
-	dailyButton.Visible = dailyReady
-	dot.Visible = claimable or dailyReady
+	dailyButton.Visible = dailyReady and currentTab == "daily"
+	local villagerState = decode("VillagerState")
+	local handIn = false
+	for _, v in (villagerState and villagerState.villagers or {}) :: { [string]: any } do
+		handIn = handIn or (v.request ~= nil and v.request.done == true)
+	end
+	dot.Visible = claimable or dailyReady or handIn
 
 	local resetIn = formatCountdown(GameDay.secondsUntilNext(os.time()))
 	if state then
@@ -174,6 +192,130 @@ local function renderQuests()
 	else
 		questFooter.Text = "กำลังโหลดเควส..."
 	end
+end
+
+-- One row per villager: friendship, what it gives, and the request held (with a cancel button).
+local function renderVillagers()
+	for _, child in villagerPage:GetChildren() do
+		if child:IsA("Frame") then
+			child:Destroy()
+		end
+	end
+	local state = decode("VillagerState")
+	local views: { [string]: any } = state and state.villagers or {}
+	local now = Workspace:GetServerTimeNow()
+	for i, villager in Villagers.list do
+		local v = views[villager.id] or { points = 0, level = 0, met = false }
+		local row = Instance.new("Frame")
+		row.Size = UDim2.new(1, -10, 0, 118)
+		row.LayoutOrder = i
+		row.Parent = villagerPage
+		Theme.panel(row, Theme.redDark)
+
+		local portrait = Theme.label({
+			Size = UDim2.fromOffset(56, 56),
+			Position = UDim2.fromOffset(10, 12),
+			BackgroundTransparency = 0,
+			BackgroundColor3 = Theme.redDeep,
+			Text = villager.icon,
+			TextSize = 30,
+			TextXAlignment = Enum.TextXAlignment.Center,
+		}, row)
+		Theme.corner(portrait, 28)
+		Theme.goldBorder(portrait, 2)
+
+		local level = v.level or 0
+		local hearts = string.rep("💛", level) .. string.rep("🤍", #Villagers.LEVEL_POINTS - level)
+		Theme.label({
+			Size = UDim2.new(1, -90, 0, 22),
+			Position = UDim2.fromOffset(76, 6),
+			Text = string.format("%s  %s", villager.name, hearts),
+			TextColor3 = Theme.goldLight,
+		}, row)
+		local nextAt = v.nextAt
+		local perkNow = VillagerLogic.perkText(Villagers, villager.id, level)
+		local perkNext = if nextAt then VillagerLogic.perkText(Villagers, villager.id, level + 1) else nil
+		Theme.label({
+			Size = UDim2.new(1, -90, 0, 40),
+			Position = UDim2.fromOffset(76, 28),
+			Text = string.format(
+				"%s · %s\n%s",
+				if nextAt
+					then string.format("แต้มสนิท %d/%d", v.points or 0, nextAt)
+					else "สนิทสุดแล้ว",
+				if perkNow ~= "" then "ได้: " .. perkNow else "ยังไม่ได้ของดี",
+				if perkNext then "ขั้นถัดไป: " .. perkNext else ""
+			),
+			TextSize = 16,
+			TextScaled = false,
+			TextWrapped = true,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			Font = Theme.fontLight,
+			TextColor3 = Theme.muted,
+		}, row)
+
+		local status: string
+		local request = v.request
+		if not v.met then
+			status = "🔒 ปลดล็อก"
+				.. Zones.byId[villager.zone].name
+				.. "ก่อนถึงจะเจอ"
+		elseif request then
+			status = string.format(
+				"📜 %s  (%s/%s)%s",
+				request.text,
+				NumberFormat.short(request.progress),
+				NumberFormat.short(request.target),
+				if request.done then "  ✓ กลับไปส่งงานได้เลย" else ""
+			)
+		elseif villager.nightOnly and not DayClock.isNight() then
+			status = "🌙 ออกมาเฉพาะกลางคืน ที่"
+				.. Zones.byId[villager.zone].name
+		elseif now < (v.cooldown or 0) then
+			status = string.format(
+				"⏳ มีคำขอใหม่ในอีก %d นาที",
+				math.ceil(((v.cooldown or 0) - now) / 60)
+			)
+		elseif v.canOffer then
+			status = "❗ มีคำขอให้รับ ไปคุยได้เลย ("
+				.. Zones.byId[if villager.id == "taPiak" then "community" else villager.zone].name
+				.. ")"
+		else
+			status = "ไปทักทายได้ที่" .. Zones.byId[villager.zone].name
+		end
+		Theme.label({
+			Size = UDim2.new(1, if request then -230 else -90, 0, 40),
+			Position = UDim2.fromOffset(76, 72),
+			Text = status,
+			TextSize = 18,
+			TextScaled = false,
+			TextWrapped = true,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			TextColor3 = if request and request.done then Theme.success else Theme.white,
+		}, row)
+		if request then
+			local cancel = Theme.button("ยกเลิกคำขอ", "red", row)
+			cancel.Size = UDim2.fromOffset(130, 36)
+			cancel.Position = UDim2.new(1, -142, 1, -46)
+			cancel.TextSize = 18
+			cancel.Activated:Connect(function()
+				VillagerAction:FireServer(villager.id, "cancel")
+			end)
+		end
+	end
+end
+
+local function showTab(tab: string)
+	currentTab = tab
+	dailyPage.Visible = tab == "daily"
+	villagerPage.Visible = tab == "villagers"
+	for key, button in tabButtons do
+		Theme.paintButton(button, if key == tab then "gold" else "red")
+	end
+	if tab == "villagers" then
+		renderVillagers()
+	end
+	renderQuests()
 end
 
 local function renderStreak()
@@ -235,13 +377,53 @@ function DailyController:Init()
 	dot.Parent = toggle
 	Theme.corner(dot, 8)
 
-	questWindow = Window.create(gui, "📜 เควสวันนี้")
+	questWindow = Window.create(gui, "📜 เควส")
+	questWindow.frame.Name = "QuestWindow" -- unique names for Studio playtests that click by path
+	questWindow.body.Name = "Body"
 	dailyButton =
 		Theme.button("🎁 รางวัลรายวัน", "gold", questWindow.title.Parent :: Instance)
 	dailyButton.Size = UDim2.fromOffset(170, 40)
 	dailyButton.Position = UDim2.new(1, -236, 0, 7)
 	dailyButton.Visible = false
 	questWindow.title.Size = UDim2.new(1, -250, 0, 38)
+
+	-- Tabs along the top of the window body.
+	local tabBar = Instance.new("Frame")
+	tabBar.BackgroundTransparency = 1
+	tabBar.Name = "Tabs"
+	tabBar.Size = UDim2.new(1, 0, 0, 40)
+	tabBar.Parent = questWindow.body
+	for i, tab in { { "daily", "📋 รายวัน" }, { "villagers", "🏘️ ชาวบ้าน" } } do
+		local button = Theme.button(tab[2], "red", tabBar)
+		button.Name = "Tab_" .. tab[1]
+		button.Size = UDim2.new(0.25, -6, 1, 0)
+		button.Position = UDim2.fromScale((i - 1) * 0.25, 0)
+		button.TextSize = 20
+		tabButtons[tab[1]] = button
+		button.Activated:Connect(function()
+			showTab(tab[1])
+		end)
+	end
+	dailyPage = Instance.new("Frame")
+	dailyPage.BackgroundTransparency = 1
+	dailyPage.Size = UDim2.new(1, 0, 1, -48)
+	dailyPage.Position = UDim2.fromOffset(0, 48)
+	dailyPage.Parent = questWindow.body
+	villagerPage = Instance.new("ScrollingFrame")
+	villagerPage.BackgroundTransparency = 1
+	villagerPage.BorderSizePixel = 0
+	villagerPage.Size = UDim2.new(1, 0, 1, -48)
+	villagerPage.Position = UDim2.fromOffset(0, 48)
+	villagerPage.ScrollBarThickness = 6
+	villagerPage.ScrollBarImageColor3 = Theme.gold
+	villagerPage.CanvasSize = UDim2.new()
+	villagerPage.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	villagerPage.Visible = false
+	villagerPage.Parent = questWindow.body
+	local villagerLayout = Instance.new("UIListLayout")
+	villagerLayout.Padding = UDim.new(0, 8)
+	villagerLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	villagerLayout.Parent = villagerPage
 
 	-- Scrolls on short screens (landscape phones) so the rows never run under the footer.
 	questList = Instance.new("ScrollingFrame")
@@ -252,7 +434,7 @@ function DailyController:Init()
 	questList.ScrollBarImageColor3 = Theme.gold
 	questList.CanvasSize = UDim2.new()
 	questList.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	questList.Parent = questWindow.body
+	questList.Parent = dailyPage
 	local layout = Instance.new("UIListLayout")
 	layout.Padding = UDim.new(0, 8)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -262,7 +444,7 @@ function DailyController:Init()
 		Position = UDim2.new(0, 0, 1, -28),
 		TextColor3 = Theme.goldLight,
 		Font = Theme.fontLight,
-	}, questWindow.body)
+	}, dailyPage)
 
 	streakWindow =
 		Window.create(gui, "🎁 รางวัลล็อกอินต่อเนื่อง 7 วัน")
@@ -284,7 +466,7 @@ function DailyController:Init()
 			questWindow.frame.Visible = false
 		else
 			Window.open(questWindow)
-			renderQuests()
+			showTab(currentTab)
 		end
 	end)
 	dailyButton.Activated:Connect(function()
@@ -299,6 +481,12 @@ end
 function DailyController:Start()
 	renderQuests()
 	player:GetAttributeChangedSignal("QuestState"):Connect(renderQuests)
+	player:GetAttributeChangedSignal("VillagerState"):Connect(function()
+		renderQuests() -- the red dot
+		if questWindow.frame.Visible and currentTab == "villagers" then
+			renderVillagers()
+		end
+	end)
 	player:GetAttributeChangedSignal("DailyState"):Connect(function()
 		renderQuests()
 		if streakWindow.frame.Visible then
@@ -315,6 +503,9 @@ function DailyController:Start()
 			task.wait(30)
 			if questWindow.frame.Visible then
 				renderQuests()
+				if currentTab == "villagers" then
+					renderVillagers()
+				end
 			end
 		end
 	end)

@@ -239,6 +239,7 @@ local function publish(player: Player, data: DataService.PlayerData)
 		for i = 1, data.House.Workers do
 			perSecond += 1 / House.SECONDS_PER_ITEM[state.zones[i] or Zones.DEFAULT_ID]
 		end
+		perSecond *= BonusService:Compute(player, "afkIncome") -- ลุงเหล็ก's friendship, coffee (S5)
 	end
 	local coffee = data.Potions.workerCoffee or 0
 	player:SetAttribute(
@@ -680,8 +681,10 @@ local function payOffline(player: Player, data: DataService.PlayerData, state: W
 		end
 	)
 	local stored = 0
+	-- Bonuses that last (ลุงเหล็ก's friendship) speed up offline work too.
+	local rate = BonusService:Compute(player, "afkIncome")
 	for i = 1, data.House.Workers do
-		local count = WorkerLogic.offlineItems(seconds, House.SECONDS_PER_ITEM[state.zones[i]])
+		local count = WorkerLogic.offlineItems(seconds * rate, House.SECONDS_PER_ITEM[state.zones[i]])
 		stored += addFinds(player, data, state, i, count)
 	end
 	data.House.LastSeen = now
