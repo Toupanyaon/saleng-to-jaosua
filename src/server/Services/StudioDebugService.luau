@@ -7,13 +7,18 @@
 --   game.Players:GetPlayers()[1]:SetAttribute("DebugMarkFound", "can,steelBar") -- book only
 --   game.Players:GetPlayers()[1]:SetAttribute("DebugClearBag", true)
 --   game.Players:GetPlayers()[1]:SetAttribute("DebugChase", "can")  -- you as your own thief
+--   game.Players:GetPlayers()[1]:SetAttribute("DebugData", "House")  -- JSON into DebugDataOut
+--   game.Players:GetPlayers()[1]:SetAttribute("DebugMigrate", 5)  -- pretend a v2 save with 5 workers
 -- Live servers never listen to these.
 
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local House = require(ReplicatedStorage:WaitForChild("Shared").Config.House)
 local Items = require(ReplicatedStorage:WaitForChild("Shared").Config.Items)
+local Migrate = require(ReplicatedStorage:WaitForChild("Shared").Data.Migrate)
 local Upgrades = require(ReplicatedStorage:WaitForChild("Shared").Config.Upgrades)
 
 local CargoService = require(script.Parent.CargoService)
@@ -72,6 +77,31 @@ local function watch(player: Player)
 		player:SetAttribute("DebugChase", nil)
 		if type(itemId) == "string" then
 			StealService:DebugChase(player, itemId)
+		end
+	end)
+	player:GetAttributeChangedSignal("DebugData"):Connect(function()
+		local key = player:GetAttribute("DebugData")
+		local data = DataService:Get(player) :: any
+		player:SetAttribute("DebugData", nil)
+		if type(key) == "string" and data then
+			local ok, json = pcall(HttpService.JSONEncode, HttpService, data[key])
+			player:SetAttribute("DebugDataOut", if ok then json else "error: " .. tostring(json))
+		end
+	end)
+	player:GetAttributeChangedSignal("DebugMigrate"):Connect(function()
+		local workers = player:GetAttribute("DebugMigrate")
+		local data = DataService:Get(player) :: any
+		player:SetAttribute("DebugMigrate", nil)
+		if type(workers) == "number" and data then
+			data.DataVersion = 2
+			data.Empire.Workers = workers
+			data.House = { Level = 0, Workers = 0, Assign = {}, Storage = {}, LastSeen = 0 }
+			data.Story = { Chapter = 0, Step = 1, Progress = 0, SeenScenes = {} }
+			data.TutorialStep = 99
+			Migrate.run(data, function()
+				return 1
+			end, House.roomsList())
+			PlayerStateService:Refresh(player)
 		end
 	end)
 	player:GetAttributeChangedSignal("DebugClearBag"):Connect(function()

@@ -10,6 +10,7 @@ local ProfileStore = require(script.Parent.Parent.Packages.ProfileStore)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Migrate = require(Shared.Data.Migrate)
 local Upgrades = require(Shared.Config.Upgrades)
+local House = require(Shared.Config.House)
 
 export type PlayerData = {
 	Cash: number,
@@ -44,8 +45,32 @@ export type PlayerData = {
 		MachineEndsAt: number,
 		LastSeen: number,
 	},
+	-- Worker house (version 3). Workers moved here from Empire.Workers, which nothing reads now.
+	House: {
+		Level: number, -- 0..4 (Config/House)
+		Workers: number, -- hired workers
+		Assign: { string }, -- Assign[i] = zone id for worker i ("" = automatic)
+		Storage: { [string]: number }, -- itemId -> count
+		LastSeen: number, -- os.time() last seen online (offline work)
+	},
+	-- Story (version 3)
+	Story: {
+		Chapter: number, -- 0 not started, 1..6 in progress, 7 finished
+		Step: number, -- step in the current chapter (1-based)
+		Progress: number, -- counter for the current step
+		SeenScenes: { [string]: boolean },
+	},
+	-- Villagers (version 3): villager id -> state
+	Villagers: {
+		[string]: {
+			Points: number,
+			RequestId: string?,
+			RequestProgress: number,
+			CooldownUntil: number, -- os.time()
+		},
+	},
 	-- Boosts and shop
-	Potions: { luck: number, cash: number }, -- seconds left, counted only while in game
+	Potions: { luck: number, cash: number, workerCoffee: number }, -- seconds left, counted only while in game
 	Cosmetics: { [string]: boolean },
 	EquippedHorn: string?,
 	EquippedSmoke: string?,
@@ -92,7 +117,10 @@ local TEMPLATE: PlayerData = {
 	QuestBonusClaimed = false,
 	UnlockedZones = { community = true },
 	Empire = { Level = 0, Workers = 0, Storage = {}, MachineEndsAt = 0, LastSeen = 0 },
-	Potions = { luck = 0, cash = 0 },
+	House = { Level = 0, Workers = 0, Assign = {}, Storage = {}, LastSeen = 0 },
+	Story = { Chapter = 0, Step = 1, Progress = 0, SeenScenes = {} },
+	Villagers = {},
+	Potions = { luck = 0, cash = 0, workerCoffee = 0 },
 	Cosmetics = {},
 	FreeSafes = 0,
 	TutorialStep = 0,
@@ -182,7 +210,7 @@ local function onPlayerAdded(player: Player)
 			end
 		end
 		return 1
-	end)
+	end, House.roomsList())
 
 	profile.OnSessionEnd:Connect(function()
 		profiles[player] = nil
