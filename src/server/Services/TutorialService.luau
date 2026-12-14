@@ -95,6 +95,7 @@ local function onSkip(player: Player)
 		Analytics.custom(player, "TutorialSkipped", data.TutorialStep)
 		data.TutorialStep = Tutorial.DONE_STEP
 		leave(player)
+		PlayerStateService:Refresh(player) -- the story's chapter 1 starts now
 	elseif player:GetAttribute("TutorialStep") == TutorialLogic.LAST_STEP then
 		leave(player) -- closing the last line early
 	end

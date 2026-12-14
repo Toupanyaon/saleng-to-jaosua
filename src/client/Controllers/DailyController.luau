@@ -15,6 +15,8 @@ local Daily = require(Shared:WaitForChild("Config"):WaitForChild("Daily"))
 local VillagerLogic = require(Shared:WaitForChild("Villagers"):WaitForChild("VillagerLogic"))
 local Villagers = require(Shared:WaitForChild("Config"):WaitForChild("Villagers"))
 local Zones = require(Shared:WaitForChild("Config"):WaitForChild("Zones"))
+local Story = require(Shared:WaitForChild("Config"):WaitForChild("Story"))
+local Cosmetics = require(Shared:WaitForChild("Config"):WaitForChild("Cosmetics"))
 local GameDay = require(Shared:WaitForChild("Time"):WaitForChild("GameDay"))
 local NumberFormat = require(Shared:WaitForChild("Economy"):WaitForChild("NumberFormat"))
 
@@ -24,6 +26,7 @@ local ClaimDaily = Remotes:WaitForChild("ClaimDaily") :: RemoteEvent
 local ClaimQuest = Remotes:WaitForChild("ClaimQuest") :: RemoteEvent
 local DeliverQuest = Remotes:WaitForChild("DeliverQuest") :: RemoteEvent
 local VillagerAction = Remotes:WaitForChild("VillagerAction") :: RemoteEvent
+local StoryAction = Remotes:WaitForChild("StoryAction") :: RemoteEvent
 
 local Workspace = game:GetService("Workspace")
 
@@ -52,6 +55,7 @@ local questWindow: Window.Window
 local questList: ScrollingFrame
 local dailyPage: Frame
 local villagerPage: ScrollingFrame
+local storyPage: ScrollingFrame
 local tabButtons: { [string]: TextButton } = {}
 local currentTab = "daily"
 local questFooter: TextLabel
@@ -305,15 +309,108 @@ local function renderVillagers()
 	end
 end
 
+-- The story tab (R3 S4): each chapter, where the player is, rewards, and replays of seen scenes.
+local function rewardLine(reward: Story.Reward): string
+	local parts = {}
+	if reward.cash > 0 then
+		table.insert(parts, "฿" .. NumberFormat.short(reward.cash))
+	end
+	for _, id in { reward.title, reward.paint } do
+		local cosmetic = Cosmetics.byId[id :: string]
+		if cosmetic then
+			table.insert(parts, cosmetic.icon .. " " .. cosmetic.name)
+		end
+	end
+	if reward.treasure then
+		table.insert(parts, Story.treasure.icon .. " " .. Story.treasure.name)
+	end
+	return "รางวัล: " .. table.concat(parts, " · ")
+end
+
+local function renderStory()
+	for _, child in storyPage:GetChildren() do
+		if child:IsA("Frame") then
+			child:Destroy()
+		end
+	end
+	local state = decode("StoryState") or { chapter = 0, step = 1, progress = 0, seen = {} }
+	local seen: { [string]: boolean } = {}
+	for _, id in state.seen or {} do
+		seen[id] = true
+	end
+	for i, chapter in Story.chapters do
+		local done = state.chapter > chapter.id
+		local current = state.chapter == chapter.id
+		local status: string
+		if done then
+			status = "✅ จบแล้ว"
+		elseif current and state.ready then
+			local step = chapter.steps[state.step]
+			local text = if step.dayText and not DayClock.isNight() then step.dayText else step.text
+			status = string
+				.format("▶ ขั้น %d/%d: %s", state.step, #chapter.steps, text)
+				:gsub("{player}", player.DisplayName)
+		elseif current then
+			status = "🔒 " .. chapter.startText
+		else
+			status = "🔒 จบบทก่อนหน้าก่อน"
+		end
+		local replays = {}
+		for _, step in chapter.steps do
+			if step.kind == "scene" and seen[step.scene :: string] then
+				table.insert(replays, step.scene :: string)
+			end
+		end
+
+		local row = Instance.new("Frame")
+		row.Name = "Chapter" .. chapter.id
+		row.Size = UDim2.new(1, -10, 0, if #replays > 0 then 140 else 96)
+		row.LayoutOrder = i
+		row.Parent = storyPage
+		Theme.panel(row, if current then Theme.redDeep else Theme.redDark)
+		Theme.label({
+			Size = UDim2.new(1, -20, 0, 24),
+			Position = UDim2.fromOffset(10, 6),
+			Text = string.format("บท %d: %s", chapter.id, chapter.title),
+			TextColor3 = if done then Theme.success else Theme.goldLight,
+		}, row)
+		Theme.label({
+			Size = UDim2.new(1, -20, 0, 40),
+			Position = UDim2.fromOffset(10, 32),
+			Text = status .. "\n" .. rewardLine(chapter.reward),
+			TextSize = 16,
+			TextScaled = false,
+			TextWrapped = true,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			Font = Theme.fontLight,
+			TextColor3 = Theme.white,
+		}, row)
+		for j, sceneId in replays do
+			local button = Theme.button("🎬 " .. Story.scenes[sceneId].title, "red", row)
+			button.Name = "Replay_" .. sceneId
+			button.Size = UDim2.new(1 / 3, -10, 0, 34)
+			button.Position = UDim2.new((j - 1) / 3, 10, 1, -44)
+			button.TextSize = 15
+			button.Activated:Connect(function()
+				questWindow.frame.Visible = false
+				StoryAction:FireServer("replay", sceneId)
+			end)
+		end
+	end
+end
+
 local function showTab(tab: string)
 	currentTab = tab
 	dailyPage.Visible = tab == "daily"
 	villagerPage.Visible = tab == "villagers"
+	storyPage.Visible = tab == "story"
 	for key, button in tabButtons do
 		Theme.paintButton(button, if key == tab then "gold" else "red")
 	end
 	if tab == "villagers" then
 		renderVillagers()
+	elseif tab == "story" then
+		renderStory()
 	end
 	renderQuests()
 end
@@ -393,7 +490,13 @@ function DailyController:Init()
 	tabBar.Name = "Tabs"
 	tabBar.Size = UDim2.new(1, 0, 0, 40)
 	tabBar.Parent = questWindow.body
-	for i, tab in { { "daily", "📋 รายวัน" }, { "villagers", "🏘️ ชาวบ้าน" } } do
+	for i, tab in
+		{
+			{ "daily", "📋 รายวัน" },
+			{ "villagers", "🏘️ ชาวบ้าน" },
+			{ "story", "📜 เนื้อเรื่อง" },
+		}
+	do
 		local button = Theme.button(tab[2], "red", tabBar)
 		button.Name = "Tab_" .. tab[1]
 		button.Size = UDim2.new(0.25, -6, 1, 0)
@@ -424,6 +527,9 @@ function DailyController:Init()
 	villagerLayout.Padding = UDim.new(0, 8)
 	villagerLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	villagerLayout.Parent = villagerPage
+	storyPage = villagerPage:Clone()
+	storyPage.Name = "StoryPage"
+	storyPage.Parent = questWindow.body
 
 	-- Scrolls on short screens (landscape phones) so the rows never run under the footer.
 	questList = Instance.new("ScrollingFrame")
@@ -485,6 +591,11 @@ function DailyController:Start()
 		renderQuests() -- the red dot
 		if questWindow.frame.Visible and currentTab == "villagers" then
 			renderVillagers()
+		end
+	end)
+	player:GetAttributeChangedSignal("StoryState"):Connect(function()
+		if questWindow.frame.Visible and currentTab == "story" then
+			renderStory()
 		end
 	end)
 	player:GetAttributeChangedSignal("DailyState"):Connect(function()

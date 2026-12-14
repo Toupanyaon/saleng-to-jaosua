@@ -15,6 +15,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Achievements = require(Config:WaitForChild("Achievements"))
 local CollectionSets = require(Config:WaitForChild("CollectionSets"))
+local Story = require(Config:WaitForChild("Story"))
 local CollectionLogic = require(Shared:WaitForChild("Collection"):WaitForChild("CollectionLogic"))
 local Cosmetics = require(Config:WaitForChild("Cosmetics"))
 local EventLogic = require(Shared:WaitForChild("Events"):WaitForChild("EventLogic"))
@@ -419,6 +420,17 @@ function refresh()
 			doneCount += if isDone then 1 else 0
 		end
 	end
+
+	-- The story page (R3 S4): เถ้าแก่เฮง's chest, given by the last chapter. It is not an item: it
+	-- can't be sold, never goes in the bag and doesn't count toward the book's total.
+	local raw = player:GetAttribute("StoryState")
+	local storyDone = type(raw) == "string" and (tonumber(string.match(raw, '"chapter":(%d+)')) or 0) > #Story.chapters
+	header("📜 หน้าเนื้อเรื่อง", Theme.goldLight, #SETS * 3 + 10)
+	ItemTile.create(Story.treasure, {
+		hidden = not storyDone,
+		hiddenText = "จบเนื้อเรื่อง",
+		footer = if storyDone then "ขายไม่ได้" else nil,
+	}, tileGrid(#SETS * 3 + 11))
 
 	local percent = if total > 0 then math.floor(foundCount / total * 100) else 0
 	window.title.Text = string.format(

@@ -136,6 +136,18 @@ local OUTFITS: { [string]: Outfit } = {
 			add(Vector3.new(0.3, 0.6, 0.1), Vector3.new(0.3, 5.3, 0.7), Color3.fromRGB(210, 30, 40))
 		end,
 	},
+	-- นายช่างใหญ่ (S4, the factory owner): yellow hard hat, orange safety vest.
+	foreman = {
+		shirt = Color3.fromRGB(70, 110, 150),
+		pants = Color3.fromRGB(45, 55, 75),
+		skin = SKIN_DARK,
+		extras = function(add)
+			add(Vector3.new(1.4, 0.45, 1.4), Vector3.new(0, 5.35, 0), Color3.fromRGB(250, 205, 40))
+			add(Vector3.new(1.7, 0.12, 1.7), Vector3.new(0, 5.15, 0), Color3.fromRGB(250, 205, 40))
+			add(Vector3.new(2.06, 1.6, 1.06), Vector3.new(0, 3.2, 0), Color3.fromRGB(245, 120, 30))
+			add(Vector3.new(2.1, 0.2, 1.1), Vector3.new(0, 3.3, 0), Color3.fromRGB(230, 230, 220), "Neon")
+		end,
+	},
 }
 
 local function newPart(model: Model, size: Vector3, color: Color3, kind: string?): Part
@@ -195,6 +207,8 @@ function Characters.build(id: string): Character
 				offset = CFrame.new(side * 0.5 * width / 2, -1, 0),
 				swing = side,
 				drop = legs / 2,
+				limb = "leg",
+				side = side,
 			} :: any
 		)
 		local arm = newPart(model, Vector3.new(0.6, 1.8, 0.8), outfit.arms or outfit.shirt)
@@ -205,6 +219,8 @@ function Characters.build(id: string): Character
 				offset = CFrame.new(side * (half + 0.3), 0.9, 0),
 				swing = -side,
 				drop = 0.8,
+				limb = "arm",
+				side = side,
 			} :: any
 		)
 		local hand = newPart(model, Vector3.new(0.5, 0.3, 0.6), skin)
@@ -215,6 +231,8 @@ function Characters.build(id: string): Character
 				offset = CFrame.new(side * (half + 0.3), 0.9, 0),
 				swing = -side,
 				drop = 1.75,
+				limb = "arm",
+				side = side,
 			} :: any
 		)
 	end
@@ -247,6 +265,51 @@ function Characters.place(character: Character, cframe: CFrame, phase: number)
 		else
 			e.part.CFrame = cframe * e.offset
 		end
+	end
+end
+
+-- Puts the body at `cframe` with each limb raised by its own angle (radians; + = forward/up).
+-- Held things (extras with swing) follow the right arm.
+function Characters.set(character: Character, cframe: CFrame, armL: number, armR: number, legL: number, legR: number)
+	character.body.CFrame = cframe
+	for _, entry in character.parts do
+		local e = entry :: any
+		if e.limb then
+			local angle = if e.limb == "arm"
+				then (if e.side < 0 then armL else armR)
+				else (if e.side < 0 then legL else legR)
+			e.part.CFrame = cframe * e.offset * CFrame.Angles(angle, 0, 0) * CFrame.new(0, -e.drop, 0)
+		elseif e.swing ~= 0 then
+			local shoulder = CFrame.new(1.3, 0.9, 0)
+			e.part.CFrame = cframe * shoulder * CFrame.Angles(armR, 0, 0) * shoulder:Inverse() * e.offset
+		else
+			e.part.CFrame = cframe * e.offset
+		end
+	end
+end
+
+-- Story poses (S4), animated by `t` seconds: "idle", "point", "laugh", "shock", "dig", "run",
+-- "walk". The body stands at `cframe` (laughing bobs it).
+function Characters.pose(character: Character, cframe: CFrame, pose: string, t: number)
+	if pose == "point" then
+		Characters.set(character, cframe, 0, 1.55, 0, 0)
+	elseif pose == "shock" then
+		local shiver = math.sin(t * 30) * 0.05
+		Characters.set(character, cframe, 2.7 + shiver, 2.7 - shiver, 0, 0)
+	elseif pose == "laugh" then
+		local bob = math.abs(math.sin(t * 9)) * 0.25
+		Characters.set(character, cframe * CFrame.new(0, bob, 0) * CFrame.Angles(-0.15, 0, 0), 0.4, 0.4, 0, 0)
+	elseif pose == "dig" then
+		local swing = 0.4 + (math.sin(t * 9) + 1) * 0.5
+		Characters.set(character, cframe * CFrame.Angles(-0.35, 0, 0), swing, swing, 0, 0)
+	elseif pose == "run" then
+		local a = math.sin(t * 16) * 1.1
+		Characters.set(character, cframe * CFrame.Angles(-0.2, 0, 0), a, -a, -a, a)
+	elseif pose == "walk" then
+		local a = math.sin(t * 9) * 0.6
+		Characters.set(character, cframe, a, -a, -a, a)
+	else
+		Characters.set(character, cframe, 0, 0, 0, 0)
 	end
 end
 

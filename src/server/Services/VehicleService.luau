@@ -144,6 +144,9 @@ local function paintOf(data: DataService.PlayerData): VehicleBuilder.Paint
 			material = special.material and (Enum.Material :: any)[special.material],
 			reflectance = special.reflectance,
 			pattern = special.pattern,
+			patternColor = special.patternColor
+				and Color3.fromRGB(special.patternColor[1], special.patternColor[2], special.patternColor[3]),
+			patternFade = special.patternFade,
 		}
 	end
 	local rgb = Upgrades.PAINT_COLORS[Upgrades.paintIndex(data.PaintIndex)]

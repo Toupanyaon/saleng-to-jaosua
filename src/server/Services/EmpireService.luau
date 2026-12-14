@@ -614,6 +614,17 @@ end
 
 -- `callback(player, origin)` runs when a player gets a plot (also for plots handed out earlier).
 -- `hook(player)` returns true to hold the ending back (the story plays chapter 6 first).
+-- For StudioDebugService: jump to any empire level (no cost, no ending).
+function EmpireService:DebugSetLevel(player: Player, level: number)
+	local data = DataService:Get(player)
+	if not data then
+		return
+	end
+	data.Empire.Level = math.clamp(level, 0, #Empire.levels - 1)
+	rebuild(player)
+	PlayerStateService:Refresh(player)
+end
+
 function EmpireService:SetEndingHook(hook: (Player) -> boolean)
 	endingHook = hook
 end

@@ -13,8 +13,16 @@
 
 export type Role = "paint" | "dark" | "metal" | "glass" | "light" | "gold"
 
--- How the paint parts look. pattern "thai" adds gold ornaments.
-export type Paint = { color: Color3, material: Enum.Material?, reflectance: number?, pattern: string? }
+-- How the paint parts look. pattern "thai" adds ornaments, "map" an old treasure map (R3 S4);
+-- patternColor (default gold) and patternFade (0 solid .. 1 invisible) change how they're drawn.
+export type Paint = {
+	color: Color3,
+	material: Enum.Material?,
+	reflectance: number?,
+	pattern: string?,
+	patternColor: Color3?,
+	patternFade: number?,
+}
 
 type PartSpec = { size: Vector3, pos: Vector3, role: Role, collide: boolean? }
 type WheelSpec = { x: number, z: number, radius: number, width: number }
@@ -634,8 +642,7 @@ end
 local PATTERN_NAME = "PaintPattern"
 local PATTERN_PIXELS = 24 -- per stud
 
--- A gold frame and a row of ลายประจำยาม-style diamonds on one face.
-local function thaiPattern(part: BasePart, face: Enum.NormalId, width: number, height: number)
+local function patternGui(part: BasePart, face: Enum.NormalId): SurfaceGui
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = PATTERN_NAME
 	gui.Face = face
@@ -643,6 +650,19 @@ local function thaiPattern(part: BasePart, face: Enum.NormalId, width: number, h
 	gui.PixelsPerStud = PATTERN_PIXELS
 	gui.MaxDistance = 150
 	gui.Parent = part
+	return gui
+end
+
+-- A frame and a row of ลายประจำยาม-style diamonds on one face.
+local function thaiPattern(
+	part: BasePart,
+	face: Enum.NormalId,
+	width: number,
+	height: number,
+	color: Color3,
+	fade: number
+)
+	local gui = patternGui(part, face)
 
 	local function outline(parent: Instance, thickness: number): Frame
 		local frame = Instance.new("Frame")
@@ -651,7 +671,8 @@ local function thaiPattern(part: BasePart, face: Enum.NormalId, width: number, h
 		frame.Position = UDim2.fromScale(0.5, 0.5)
 		frame.Parent = parent
 		local stroke = Instance.new("UIStroke")
-		stroke.Color = COLORS.gold
+		stroke.Color = color
+		stroke.Transparency = fade
 		stroke.Thickness = thickness
 		stroke.Parent = frame
 		return frame
@@ -667,18 +688,74 @@ local function thaiPattern(part: BasePart, face: Enum.NormalId, width: number, h
 		diamond.Rotation = 45
 		local heart = outline(diamond, 1)
 		heart.Size = UDim2.fromScale(0.45, 0.45)
-		heart.BackgroundTransparency = 0
-		heart.BackgroundColor3 = COLORS.gold
+		heart.BackgroundTransparency = fade
+		heart.BackgroundColor3 = color
 		for _, x in { -0.2, 1.2 } do
 			-- a small petal either side, along the diagonal
 			local petal = outline(diamond, 1)
 			petal.Size = UDim2.fromScale(0.22, 0.22)
 			petal.Position = UDim2.fromScale(x, if x < 0 then 1.2 else -0.2)
-			petal.BackgroundTransparency = 0
-			petal.BackgroundColor3 = COLORS.gold
+			petal.BackgroundTransparency = fade
+			petal.BackgroundColor3 = color
 		end
 	end
 end
+
+-- An old treasure map on one face: a dashed trail winding across, an X at its end, a ragged
+-- border and a compass mark.
+local function mapPattern(
+	part: BasePart,
+	face: Enum.NormalId,
+	width: number,
+	height: number,
+	color: Color3,
+	fade: number
+)
+	local gui = patternGui(part, face)
+	local function dot(x: number, y: number, w: number, h: number, rotation: number?): Frame
+		local frame = Instance.new("Frame")
+		frame.BorderSizePixel = 0
+		frame.BackgroundColor3 = color
+		frame.BackgroundTransparency = fade
+		frame.AnchorPoint = Vector2.new(0.5, 0.5)
+		frame.Position = UDim2.fromScale(x, y)
+		frame.Size = UDim2.fromOffset(w, h)
+		frame.Rotation = rotation or 0
+		frame.Parent = gui
+		return frame
+	end
+	local border = Instance.new("UIStroke")
+	border.Color = color
+	border.Transparency = fade
+	border.Thickness = 2
+	local frame = Instance.new("Frame")
+	frame.BackgroundTransparency = 1
+	frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	frame.Position = UDim2.fromScale(0.5, 0.5)
+	frame.Size = UDim2.new(1, -10, 1, -10)
+	frame.Parent = gui
+	border.Parent = frame
+	-- The trail: dashes along a wave.
+	local dashes = math.clamp(math.floor(width * 2), 6, 40)
+	for i = 0, dashes - 1 do
+		local f = (i + 0.5) / dashes
+		local x = 0.08 + f * 0.74
+		local y = 0.5 + math.sin(f * math.pi * 2.5) * 0.25
+		local slope = math.cos(f * math.pi * 2.5) * 0.25 * math.pi * 2.5 * height / (width * 0.74)
+		dot(x, y, 5, 2, math.deg(math.atan(slope)))
+	end
+	-- The X.
+	local xSize = math.min(height * 0.35, 1) * PATTERN_PIXELS
+	dot(0.88, 0.5 + math.sin(math.pi * 2.5) * 0.25, xSize, 3, 45)
+	dot(0.88, 0.5 + math.sin(math.pi * 2.5) * 0.25, xSize, 3, -45)
+	-- A small compass at the start.
+	if height >= 1.2 then
+		dot(0.06, 0.25, 2, xSize * 0.8)
+		dot(0.06, 0.25, xSize * 0.8, 2)
+	end
+end
+
+local PATTERNS = { thai = thaiPattern, map = mapPattern }
 
 -- The vehicle's paint parts take a new look.
 function VehicleBuilder.repaint(model: Model, paint: Paint)
@@ -692,14 +769,17 @@ function VehicleBuilder.repaint(model: Model, paint: Paint)
 					child:Destroy()
 				end
 			end
-			if paint.pattern == "thai" and part.Size.Y >= 1 then
+			local draw = paint.pattern and PATTERNS[paint.pattern]
+			if draw and part.Size.Y >= 1 then
+				local color = paint.patternColor or COLORS.gold
+				local fade = paint.patternFade or 0
 				if part.Size.Z >= 1.5 then
-					thaiPattern(part, Enum.NormalId.Left, part.Size.Z, part.Size.Y)
-					thaiPattern(part, Enum.NormalId.Right, part.Size.Z, part.Size.Y)
+					draw(part, Enum.NormalId.Left, part.Size.Z, part.Size.Y, color, fade)
+					draw(part, Enum.NormalId.Right, part.Size.Z, part.Size.Y, color, fade)
 				end
 				if part.Size.X >= 1.5 then
-					thaiPattern(part, Enum.NormalId.Front, part.Size.X, part.Size.Y)
-					thaiPattern(part, Enum.NormalId.Back, part.Size.X, part.Size.Y)
+					draw(part, Enum.NormalId.Front, part.Size.X, part.Size.Y, color, fade)
+					draw(part, Enum.NormalId.Back, part.Size.X, part.Size.Y, color, fade)
 				end
 			end
 		end

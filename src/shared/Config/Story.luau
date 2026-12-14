@@ -656,10 +656,10 @@ Story.scenes = {
 		commands = {
 			{ actor = "player", spawn = "S6_Dig", offset = { -3, 0, 3 }, face = "S6_Dig" },
 			{ actor = "taPiak", spawn = "S6_Dig", offset = { 3, 0, 3 }, face = "S6_Dig" },
-			{ actor = "siaNong", spawn = "S6_Dig", offset = { 6, 0, -2 }, face = "S6_Dig" },
+			{ actor = "siaNong", spawn = "S6_Dig", offset = { 7, 0, 3 }, face = "S6_Dig" },
 			{ actor = "chest", spawn = "S6_Dig" },
 			cam("S6_Dig", { 0, 6, 12 }, "S6_Dig", { 0, 1, 0 }),
-			cam("S6_Dig", { 0, 4, 7 }, "S6_Dig", { 0, 1, 0 }, 2),
+			cam("S6_Dig", { 0, 7, -9 }, "S6_Dig", { 0, -0.5, 2 }, 2), -- past the chest, onto the faces
 			{ actor = "chest", pose = "open" },
 			{ fx = "goldFlash" },
 			{ fx = "shake" },
@@ -676,7 +676,7 @@ Story.scenes = {
 				say = "heng",
 				text = "จงใช้สมบัตินี้ดูแลคนที่ช่วยเราขึ้นมา",
 			},
-			cam("S6_Dig", { -8, 5, 10 }, "S6_Dig", { -2, 3, 2 }, 1.5),
+			cam("S6_Dig", { -7, 5, -6 }, "S6_Dig", { -2, 3, 3 }, 1.5),
 			{
 				say = "player",
 				text = "ลูกน้อง ชาวบ้าน ทุกคน... นี่แหละสมบัติจริงๆ",

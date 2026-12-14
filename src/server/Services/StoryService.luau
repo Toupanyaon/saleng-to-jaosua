@@ -109,6 +109,16 @@ local function activeStep(data: DataService.PlayerData): (any?, any?)
 	return nil, nil
 end
 
+-- The player's data and active step (nil, nil, nil when not loaded or nothing to do).
+local function activeFor(player: Player): (DataService.PlayerData?, any?, any?)
+	local data = DataService:Get(player)
+	if not data then
+		return nil, nil, nil
+	end
+	local chapter, step = activeStep(data)
+	return data, chapter, step
+end
+
 local function publish(player: Player, data: DataService.PlayerData)
 	local s = data.Story
 	local chapter = Story.chapters[s.Chapter]
@@ -243,8 +253,7 @@ end
 -- Finishes the current step: rewards a finished chapter, and plays the next step's scene right
 -- away (a chapter's opening scene waits for the player instead).
 function StoryService:Complete(player: Player)
-	local data = DataService:Get(player)
-	local chapter, step = data and activeStep(data :: DataService.PlayerData)
+	local data, chapter, step = activeFor(player)
 	if not data or not chapter or not step then
 		return
 	end
@@ -303,8 +312,7 @@ end
 
 -- Counts one event toward the current step.
 local function onEvent(player: Player, event: StoryLogic.Event)
-	local data = DataService:Get(player)
-	local _, step = data and activeStep(data :: DataService.PlayerData)
+	local data, _, step = activeFor(player)
 	if not data or not step then
 		return
 	end
@@ -324,8 +332,7 @@ end
 
 -- Talking to a villager the story needs: the opening scene, a talk step, or a delivery.
 local function onTalk(player: Player, villagerId: string): boolean
-	local data = DataService:Get(player)
-	local chapter, step = data and activeStep(data :: DataService.PlayerData)
+	local data, chapter, step = activeFor(player)
 	if not data or not chapter or not step or playing[player] then
 		return false
 	end
@@ -359,8 +366,7 @@ local function onVillagerAction(player: Player, villagerId: string, key: string)
 	if key ~= "story:deliver" then
 		return false
 	end
-	local data = DataService:Get(player)
-	local _, step = data and activeStep(data :: DataService.PlayerData)
+	local data, _, step = activeFor(player)
 	if not data or not step or step.kind ~= "deliver" or step.villager ~= villagerId then
 		return true
 	end
@@ -517,8 +523,7 @@ function StoryService:Start()
 	end)
 	-- The neon sign's guarantee (chapter 2).
 	ScrapService:SetFindOverride(function(player: Player, zone: string, night: boolean): string?
-		local data = DataService:Get(player)
-		local _, step = data and activeStep(data :: DataService.PlayerData)
+		local data, _, step = activeFor(player)
 		if not data or not step then
 			return nil
 		end
@@ -560,8 +565,7 @@ function StoryService:Start()
 		while true do
 			task.wait(30)
 			for _, player in Players:GetPlayers() do
-				local data = DataService:Get(player)
-				local _, step = data and activeStep(data :: DataService.PlayerData)
+				local _, _, step = activeFor(player)
 				if step and step.kind == "deliverByVehicle" then
 					update(player)
 				end

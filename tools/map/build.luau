@@ -317,6 +317,17 @@ for _, path in VILLAGER_PATHS do
 	end
 end
 
+-- Story markers (R3 S4): where cutscenes, the chase and the secret piles happen (Config/Story).
+local Story = require("../../src/shared/Config/Story")
+for name, at in Story.MAP_MARKERS do
+	local part = core:box(1, 1, 1, at[1], 0.5, at[2], C.white, {
+		transparency = 1,
+		name = "StoryMarker_" .. name,
+		rot = Kit.yaw(at[3]),
+	})
+	tagged("StoryMarker", part, { Name = name })
+end
+
 -- Scenery -----------------------------------------------------------------------------------------
 community(map)
 nightMarket(map)
