@@ -445,8 +445,12 @@ local function step(player: Player)
 	end
 end
 
+-- The story (StoryService) may hold the ending back while chapter 6 is to be played first.
+local endingHook: ((Player) -> boolean)? = nil
+
 -- The last level is the end of version 1: show the player their story in numbers.
 local function playEnding(player: Player, data: DataService.PlayerData)
+	data.Story.SeenScenes.ending = true
 	local found = 0
 	for _ in data.Index do
 		found += 1
@@ -515,7 +519,9 @@ local function upgrade(player: Player, data: DataService.PlayerData)
 				)
 				local now = DataService:Get(player)
 				if now and nextLevel.level == #Empire.levels - 1 then
-					playEnding(player, now)
+					if not (endingHook and endingHook(player)) then
+						playEnding(player, now)
+					end
 				end
 			end
 		end)
@@ -607,6 +613,19 @@ function EmpireService:PlotOrigin(player: Player): CFrame?
 end
 
 -- `callback(player, origin)` runs when a player gets a plot (also for plots handed out earlier).
+-- `hook(player)` returns true to hold the ending back (the story plays chapter 6 first).
+function EmpireService:SetEndingHook(hook: (Player) -> boolean)
+	endingHook = hook
+end
+
+-- Plays the old ending now (after the story's last chapter).
+function EmpireService:PlayEnding(player: Player)
+	local data = DataService:Get(player)
+	if data then
+		playEnding(player, data)
+	end
+end
+
 function EmpireService:OnPlotAssigned(callback: (Player, CFrame?) -> ())
 	table.insert(plotCallbacks, callback)
 	for player, spot in plotOf do

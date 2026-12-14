@@ -71,4 +71,8 @@ assert(
 expectBlocked(facts({ thiefBannedUntil = 1030 }), "caught thief still banned")
 expectAllowed(facts({ thiefBannedUntil = 1000 }), "ban just ended")
 
+-- R3 S4: nobody can rob a player while they watch a story scene.
+expectBlocked(facts({ victimInCutscene = true }), "victim watching a cutscene")
+expectAllowed(facts({ victimInCutscene = false }), "scene over")
+
 return nil

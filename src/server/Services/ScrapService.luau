@@ -165,19 +165,23 @@ local function rootPart(player: Player): BasePart?
 	return nil
 end
 
+-- The story's guarantee (StoryService): (player, zone id, night) -> an item id to give instead.
+local findOverride: ((Player, string, boolean) -> string?)? = nil
+
 -- `extra`: luck Sources for this dig only. `bonus`: the second item of a double dig, which
 -- leaves pity and the dig counters alone. `night`: roll a night item (LootTables.night) instead
 -- of the pile's table; it counts for pity like any Rare+ find.
 local function rollFind(
 	player: Player,
-	pile: Pile,
+	pileType: string,
 	extra: { Multipliers.Source },
 	bonus: boolean,
-	night: boolean
+	night: boolean,
+	forced: string?
 ): (string, string?)
 	local data = DataService:Get(player)
 	assert(data, "rollFind needs loaded data")
-	local entries = LootTables.piles[pile.pileType].entries
+	local entries = LootTables.piles[pileType].entries
 	local luck = BonusService:ComputeWith(player, "luck", extra)
 
 	local entry
@@ -189,14 +193,22 @@ local function rollFind(
 		return entry.id, nil
 	elseif data.TotalDigs == 0 then
 		entry = { id = LootTables.FIRST_DIG_ITEM, weight = 1 }
+	elseif forced then
+		-- The story's guarantee (StoryService): a set item, counted like any find, pity reset.
+		entry = {
+			id = forced,
+			weight = 1,
+			luckScaled = Items.RARITY_ORDER[Items.byId[forced].rarity] >= Items.RARITY_ORDER.Rare,
+		}
+		data.Pity[pileType] = 0
 	elseif night then
 		entry = WeightedTable.pick(LootTables.night, rand, luck)
-		data.Pity[pile.pileType] = 0
+		data.Pity[pileType] = 0
 	else
 		local limit = if data.RaresFound == 0 then LootTables.EARLY_PITY_LIMIT else LootTables.PITY_LIMIT
 		local newCount
-		entry, newCount = WeightedTable.rollWithPity(entries, rand, luck, data.Pity[pile.pileType] or 0, limit)
-		data.Pity[pile.pileType] = newCount
+		entry, newCount = WeightedTable.rollWithPity(entries, rand, luck, data.Pity[pileType] or 0, limit)
+		data.Pity[pileType] = newCount
 	end
 
 	data.TotalDigs += 1
@@ -223,8 +235,16 @@ end
 
 -- One dig's normal find: into the bag, shown, counted for quests, announced if legendary.
 -- The second item of a double dig (`bonus`) is paid at the scrap shop's price if the bag is full.
-local function findNormal(player: Player, pile: Pile, extra: { Multipliers.Source }, bonus: boolean, night: boolean?)
-	local foundId, safeContentId = rollFind(player, pile, extra, bonus, night == true)
+local function findNormal(
+	player: Player,
+	pileType: string,
+	at: Vector3,
+	extra: { Multipliers.Source },
+	bonus: boolean,
+	night: boolean?,
+	forced: string?
+)
+	local foundId, safeContentId = rollFind(player, pileType, extra, bonus, night == true, forced)
 	local grantId = safeContentId or foundId
 	if safeContentId then
 		CargoService:MarkFound(player, foundId) -- the safe itself never enters the cargo
@@ -234,12 +254,12 @@ local function findNormal(player: Player, pile: Pile, extra: { Multipliers.Sourc
 		local price = CargoService:PriceAt(DigFun.DOUBLE_BUYER)(grantId) or Items.byId[grantId].value
 		local cash = math.floor(price * BonusService:Compute(player, "cash"))
 		giveCash(player, cash, "doubleDig")
-		Net.DigBonus:FireClient(player, "double", grantId, cash, pile.part.Position)
+		Net.DigBonus:FireClient(player, "double", grantId, cash, at)
 	else
 		CargoService:AddToBag(player, grantId)
-		Net.LootFound:FireClient(player, foundId, safeContentId, pile.part.Position)
+		Net.LootFound:FireClient(player, foundId, safeContentId, at)
 		if bonus then
-			Net.DigBonus:FireClient(player, "double", grantId, 0, pile.part.Position)
+			Net.DigBonus:FireClient(player, "double", grantId, 0, at)
 		end
 	end
 
@@ -250,7 +270,7 @@ local function findNormal(player: Player, pile: Pile, extra: { Multipliers.Sourc
 	if safeContentId then
 		PlayerEvents.fire("stat", player, "safes", 1)
 	end
-	if pile.pileType == "truck" then
+	if pileType == "truck" then
 		PlayerEvents.fire("stat", player, "truckDigs", 1)
 	end
 	if rank >= Items.RARITY_ORDER.Rare then
@@ -371,13 +391,15 @@ local function onDig(player: Player, pile: Pile)
 		if isNight then
 			PlayerEvents.fire("stat", player, "nightDigs", 1)
 		end
-		findNormal(player, pile, extra, false, nightItem)
+		local forced = findOverride
+			and findOverride(player, (ZoneService:ZoneAt(pile.part.Position) or { id = "community" }).id, isNight)
+		findNormal(player, pile.pileType, pile.part.Position, extra, false, nightItem and not forced, forced)
 		local doubleChance = DigFun.DOUBLE_CHANCE
 			+ VillagerLogic.perk(Villagers, "taPiak", friendLevel(player, "taPiak"))
 		if not firstDig and DigLogic.roll(rand, doubleChance) then
 			task.delay(0.7, function()
 				if player.Parent == Players and DataService:Get(player) then
-					findNormal(player, pile, extra, true)
+					findNormal(player, pile.pileType, pile.part.Position, extra, true)
 				end
 			end)
 		end
@@ -588,6 +610,36 @@ function ScrapService:Start()
 end
 
 -- Server events (ServerEventService picks which one runs).
+function ScrapService:SetFindOverride(override: (Player, string, boolean) -> string?)
+	findOverride = override
+end
+
+-- A dig at a story pile (StoryService checks the step and the distance): one normal find from
+-- `pileType`'s table at `at`, with the same dig-time cooldown and bag check as a real pile.
+-- Returns true if the dig happened.
+function ScrapService:DigStory(player: Player, pileType: string, at: Vector3): boolean
+	local data = DataService:Get(player)
+	if not data or not LootTables.piles[pileType] then
+		return false
+	end
+	local now = os.clock()
+	local digTime = DigLogic.digTime(Upgrades.tool(data.Tool).digTime, BonusService:Compute(player, "digSpeed"))
+	if now - (lastDig[player] or 0) < digTime * COOLDOWN_FACTOR then
+		return false
+	end
+	if CargoService:BagFreeSpace(player) <= 0 then
+		Net.Notify:FireClient(
+			player,
+			"กระสอบเต็มแล้ว! เอาไปเทขึ้นรถ หรือไปขายที่ร้าน"
+		)
+		return false
+	end
+	lastDig[player] = now
+	DailyService:Progress(player, "dig", 1)
+	findNormal(player, pileType, at, {}, false)
+	return true
+end
+
 function ScrapService:SpawnTruckEvent()
 	spawnGarbageTruckPile()
 end

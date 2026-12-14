@@ -11,6 +11,7 @@
 --   game.Players:GetPlayers()[1]:SetAttribute("DebugMigrate", 5)  -- pretend a v2 save with 5 workers
 --   game.Players:GetPlayers()[1]:SetAttribute("DebugUnlockZone", "nightMarket")
 --   game.Players:GetPlayers()[1]:SetAttribute("DebugVillager", "auntSri:15")   (or "auntSri:clear")
+--   game.Players:GetPlayers()[1]:SetAttribute("DebugStory", "3:2")   -- chapter 3, step 2
 -- Live servers never listen to these.
 
 local HttpService = game:GetService("HttpService")
@@ -28,6 +29,7 @@ local CargoService = require(script.Parent.CargoService)
 local DataService = require(script.Parent.DataService)
 local PlayerStateService = require(script.Parent.PlayerStateService)
 local StealService = require(script.Parent.StealService)
+local StoryService = require(script.Parent.StoryService)
 local VehicleService = require(script.Parent.VehicleService)
 local PlayerEvents = require(script.Parent.Parent.PlayerEvents)
 
@@ -138,6 +140,14 @@ local function watch(player: Player)
 		end
 		PlayerEvents.fire("zone", player, "")
 		PlayerStateService:Refresh(player) -- the house's rate shows ลุงเหล็ก's perk
+	end)
+	player:GetAttributeChangedSignal("DebugStory"):Connect(function()
+		local raw = player:GetAttribute("DebugStory")
+		player:SetAttribute("DebugStory", nil)
+		local chapter, step = string.match(type(raw) == "string" and raw or "", "^(%d+):(%d+)$")
+		if chapter then
+			StoryService:DebugJump(player, tonumber(chapter) :: number, tonumber(step) :: number)
+		end
 	end)
 	player:GetAttributeChangedSignal("DebugClearBag"):Connect(function()
 		local data = DataService:Get(player)

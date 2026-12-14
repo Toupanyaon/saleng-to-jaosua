@@ -17,6 +17,7 @@ export type Facts = {
 	victimCargoCount: number, -- items on the victim's vehicle
 	thiefFreeSpace: number, -- free slots in the thief's bag
 	victimDriving: boolean, -- the owner is sitting in the vehicle
+	victimInCutscene: boolean?, -- the owner is watching a story scene (R3 S4)
 	vehicleGuarded: boolean, -- someone is riding in a passenger seat
 	sameCrew: boolean, -- thief and victim are in the same crew
 	heldSeconds: number, -- since the thief started holding the prompt, timed by the server
@@ -55,6 +56,10 @@ function StealRules.check(f: Facts): (boolean, string?)
 	end
 	if f.victimDriving then
 		return false, "เจ้าของนั่งอยู่บนรถ ขโมยไม่ได้"
+	end
+	if f.victimInCutscene then
+		return false,
+			"เจ้าของรถกำลังดูเนื้อเรื่องอยู่ ขโมยไม่ได้"
 	end
 	if f.vehicleGuarded then
 		return false, "มีคนเฝ้ารถอยู่ ขโมยไม่ได้"

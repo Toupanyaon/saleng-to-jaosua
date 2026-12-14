@@ -308,6 +308,7 @@ local function onSteal(thief: Player, victim: Player)
 		victimCargoCount = #victimData.Cargo,
 		thiefFreeSpace = CargoService:BagFreeSpace(thief),
 		victimDriving = VehicleService:IsDriving(victim),
+		victimInCutscene = victim:GetAttribute("InCutscene") == true,
 		vehicleGuarded = VehicleService:HasPassenger(victim),
 		sameCrew = CrewService:SameCrew(thief, victim),
 		heldSeconds = if hold and hold.owner == victim then now - hold.startedAt else 0,

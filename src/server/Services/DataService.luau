@@ -58,7 +58,8 @@ export type PlayerData = {
 		Chapter: number, -- 0 not started, 1..6 in progress, 7 finished
 		Step: number, -- step in the current chapter (1-based)
 		Progress: number, -- counter for the current step
-		SeenScenes: { [string]: boolean },
+		SeenScenes: { [string]: boolean }, -- also "ending": the old empire ending was shown
+		StepDay: number, -- game day a timed step started (R3 S4)
 	},
 	-- Villagers (version 3): villager id -> state
 	Villagers: {
@@ -118,7 +119,7 @@ local TEMPLATE: PlayerData = {
 	UnlockedZones = { community = true },
 	Empire = { Level = 0, Workers = 0, Storage = {}, MachineEndsAt = 0, LastSeen = 0 },
 	House = { Level = 0, Workers = 0, Assign = {}, Storage = {}, LastSeen = 0 },
-	Story = { Chapter = 0, Step = 1, Progress = 0, SeenScenes = {} },
+	Story = { Chapter = 0, Step = 1, Progress = 0, SeenScenes = {}, StepDay = 0 },
 	Villagers = {},
 	Potions = { luck = 0, cash = 0, workerCoffee = 0 },
 	Cosmetics = {},

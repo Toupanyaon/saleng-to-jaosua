@@ -42,6 +42,7 @@ local Analytics = require(script.Parent.Parent.Analytics)
 local Clock = require(script.Parent.Parent.Clock)
 local HouseBuilder = require(script.Parent.Parent.Empire.HouseBuilder)
 local Net = require(script.Parent.Parent.Net)
+local PlayerEvents = require(script.Parent.Parent.PlayerEvents)
 
 local PILE_TAG = "ScrapPile"
 local GATE_TAG = "ZoneGate"
@@ -227,6 +228,9 @@ local function addFinds(player: Player, data: DataService.PlayerData, state: Wor
 				"Legendary"
 			)
 		end
+	end
+	if added > 0 then
+		PlayerEvents.fire("workerItems", player, added) -- the story's chapter 4 (StoryService)
 	end
 	return added
 end

@@ -16,7 +16,9 @@ export type Cosmetic = {
 	color: { number }?, -- paints: RGB
 	material: string?, -- paints: Enum.Material name
 	reflectance: number?, -- paints: 0..1
-	pattern: string?, -- paints: "thai" = gold ornaments on the body
+	pattern: string?, -- paints: "thai" = gold ornaments on the body, "map" = old-map lines (R3 S4)
+	patternColor: { number }?, -- paints: RGB of the pattern (default gold)
+	patternFade: number?, -- paints: 0..1 transparency of the pattern (default 0)
 	colors: { { number } }?, -- smoke: RGB steps from puff to fade
 	minEmpireLevel: number?, -- can only be bought from this empire level
 }
@@ -41,6 +43,31 @@ local byId: { [string]: Cosmetic } = {
 		color = { 255, 200, 70 },
 		material = "Metal",
 		reflectance = 0.25,
+	},
+	-- Story rewards (R3 S4, Config/Story), never sold.
+	treasureMapPaint = {
+		id = "treasureMapPaint",
+		name = "แผนที่สมบัติ",
+		kind = "paint",
+		icon = "🗺️",
+		buyable = false, -- chapter 3
+		color = { 196, 160, 110 },
+		material = "Sand",
+		pattern = "map",
+		patternColor = { 92, 58, 30 },
+	},
+	ancientGoldPaint = {
+		id = "ancientGoldPaint",
+		name = "ทองโบราณ",
+		kind = "paint",
+		icon = "🪙",
+		buyable = false, -- chapter 6
+		color = { 176, 140, 64 },
+		material = "Metal",
+		reflectance = 0.1,
+		pattern = "thai",
+		patternColor = { 226, 196, 120 },
+		patternFade = 0.55,
 	},
 	-- On sale
 	chromePaint = {
@@ -171,6 +198,42 @@ local byId: { [string]: Cosmetic } = {
 		icon = "🏆",
 		buyable = false,
 	},
+	-- Story titles (R3 S4, Config/Story), never sold.
+	titleStory1 = {
+		id = "titleStory1",
+		name = "นักล่าสมบัติฝึกหัด",
+		kind = "title",
+		icon = "🧭",
+		buyable = false, -- chapter 1
+	},
+	titleStory2 = {
+		id = "titleStory2",
+		name = "เจ้าแห่งราตรี",
+		kind = "title",
+		icon = "🌙",
+		buyable = false, -- chapter 2
+	},
+	titleStory4 = {
+		id = "titleStory4",
+		name = "หัวหน้าคนงาน",
+		kind = "title",
+		icon = "👷",
+		buyable = false, -- chapter 4
+	},
+	titleStory5 = {
+		id = "titleStory5",
+		name = "คู่แข่งเสี่ย",
+		kind = "title",
+		icon = "⚔️",
+		buyable = false, -- chapter 5
+	},
+	titleStory6 = {
+		id = "titleStory6",
+		name = "ทายาทเถ้าแก่เฮง",
+		kind = "title",
+		icon = "🧰",
+		buyable = false, -- chapter 6
+	},
 	-- Free titles from finishing collection-book sets (Config/CollectionSets), never sold.
 	titleSetCommunity = {
 		id = "titleSetCommunity",
@@ -244,6 +307,8 @@ return {
 		"chromePaint",
 		"neonPaint",
 		"kranokPaint",
+		"treasureMapPaint",
+		"ancientGoldPaint",
 		"hornTuktuk",
 		"hornMarket",
 		"smokeGold",
@@ -261,6 +326,11 @@ return {
 		"titleSetNight",
 		"titleSetFactory",
 		"titleSetSongkran2027",
+		"titleStory1",
+		"titleStory2",
+		"titleStory4",
+		"titleStory5",
+		"titleStory6",
 		"titleBoss",
 		"titleJaosua",
 	},

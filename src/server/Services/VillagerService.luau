@@ -48,6 +48,7 @@ local SAMPLE_STEP = 0.5 -- seconds between positions checked for "was near"
 type Point = VillagerLogic.Point
 type Session = { id: string, at: Vector3, time: number }
 type TalkHook = (Player, string) -> boolean
+type ActionHook = (Player, string, string) -> boolean
 
 local routes: { [string]: { [string]: { Point } } } = {} -- villager id -> route name -> points
 local sessions: { [Player]: Session } = {}
@@ -56,6 +57,7 @@ local lastTalk: { [Player]: number } = {}
 local lastAction: { [Player]: number } = {}
 local storyMarks: { [Player]: { [string]: boolean } } = {}
 local talkHooks: { TalkHook } = {}
+local actionHooks: { ActionHook } = {}
 
 local rng = Random.new()
 local function rand(): number
@@ -171,6 +173,35 @@ local function deliverable(player: Player, data: DataService.PlayerData, itemId:
 	return have
 end
 
+-- Takes up to `count` of an item from the bag, then from a vehicle within range. Returns how many.
+function VillagerService:TakeItems(player: Player, itemId: string, count: number): number
+	local data = DataService:Get(player)
+	if not data or count <= 0 then
+		return 0
+	end
+	local taken = CargoLogic.takeItems(data.Bag, itemId, count)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if
+		taken < count
+		and root
+		and root:IsA("BasePart")
+		and VehicleService:DistanceTo(player, root.Position) <= Villagers.DELIVER_VEHICLE_RANGE
+	then
+		taken += CargoLogic.takeItems(data.Cargo, itemId, count - taken)
+	end
+	if taken > 0 then
+		PlayerStateService:Refresh(player)
+	end
+	return taken
+end
+
+-- How many of an item the player could hand in now.
+function VillagerService:Deliverable(player: Player, itemId: string): number
+	local data = DataService:Get(player)
+	return if data then deliverable(player, data, itemId) else 0
+end
+
 local function publish(player: Player)
 	local data = DataService:Get(player)
 	if not data then
@@ -225,6 +256,12 @@ function VillagerService:SetStoryMark(player: Player, villagerId: string, on: bo
 	storyMarks[player] = marks
 	marks[villagerId] = if on then true else nil
 	publish(player)
+end
+
+-- `hook(player, villagerId, key)` gets dialog buttons first (the story's "story:..." keys) and
+-- returns true if it handled the press. Only called inside a valid talk session.
+function VillagerService:AddActionHook(hook: ActionHook)
+	table.insert(actionHooks, hook)
 end
 
 -- Sends a dialog to the client (also used by the story). `options`: { key, text, kind }.
@@ -490,6 +527,11 @@ local function onAction(player: Player, villagerId: unknown, key: unknown)
 	end
 	if not VillagerService:InSession(player, villagerId) or not isOut(player, villagerId) then
 		return
+	end
+	for _, hook in actionHooks do
+		if hook(player, villagerId, key) then
+			return
+		end
 	end
 	if key == "accept" then
 		local offered = offers[player] and offers[player][villagerId]

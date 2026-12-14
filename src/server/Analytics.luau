@@ -57,6 +57,13 @@ function Analytics.progress(player: Player, path: string, level: number, name: s
 	end)
 end
 
+-- One step of a named funnel (the story, R3 S4).
+function Analytics.funnel(player: Player, funnel: string, step: number, name: string)
+	send(function()
+		AnalyticsService:LogFunnelStepEvent(player, funnel, nil, step, name)
+	end)
+end
+
 function Analytics.custom(player: Player, name: string, value: number?)
 	send(function()
 		AnalyticsService:LogCustomEvent(player, name, value or 1)

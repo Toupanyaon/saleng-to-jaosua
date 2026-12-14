@@ -213,6 +213,15 @@ function CargoService:SellSelected(
 	end
 	local basePrice = priceAt(buyerId)
 	local multiplierOf = CargoService:SaleMultiplier(player, buyerId)
+	-- How many of each wanted item the player has, to tell listeners what was sold.
+	local function have(): { [string]: number }
+		local counts = CargoLogic.countById(data.Bag)
+		for itemId, n in CargoLogic.countById(data.Cargo) do
+			counts[itemId] = (counts[itemId] or 0) + n
+		end
+		return counts
+	end
+	local before = have()
 	-- Each item's price with its own bonuses (a finished set adds +10% to its items only).
 	local function priceOf(itemId: string): number?
 		local price = basePrice(itemId)
@@ -227,7 +236,15 @@ function CargoService:SellSelected(
 	local earned = math.floor(paidBag + paidVehicle)
 	local kept = CargoService:PaySale(player, earned)
 	if soldBag + soldVehicle > 0 then
-		PlayerEvents.fire("sell", player, buyerId, earned)
+		local after = have()
+		local sold: { [string]: number } = {}
+		for itemId in wanted do
+			local n = (before[itemId] or 0) - (after[itemId] or 0)
+			if n > 0 then
+				sold[itemId] = n
+			end
+		end
+		PlayerEvents.fire("sell", player, buyerId, earned, sold)
 	end
 	return soldBag + soldVehicle, earned, kept
 end

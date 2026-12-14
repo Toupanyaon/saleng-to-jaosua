@@ -72,6 +72,12 @@ return {
 	VillagerAction = event("VillagerAction"),
 	VillagerDialog = event("VillagerDialog"),
 	VillagerReward = event("VillagerReward"),
+	-- R3 story (StoryService): client -> server (action, arg?): "play" | "replay" sceneId |
+	-- "sceneDone" | "storyDig" | "chaseStart" | "catch"; server -> client a scene to play
+	-- (sceneId, JSON of plot markers) and a banner (kind "start" | "done", chapter number).
+	StoryAction = event("StoryAction"),
+	StoryScene = event("StoryScene"),
+	StoryBanner = event("StoryBanner"),
 	-- Friends: client asks for a crew action ("create" | "invite" userId | "accept" crewId |
 	-- "decline" | "leave" | "kick" userId); server shows an invite (crewId, inviter's name);
 	-- client chooses who may ride their vehicle (true = anyone, false = crew and friends).
