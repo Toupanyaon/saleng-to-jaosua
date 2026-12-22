@@ -1,5 +1,5 @@
 --!strict
--- Collection-book sets (phase R4): every item in exactly one zone set, titles exist, and the rules.
+-- Collection-book sets (phase R4): every item in exactly one zone set or page, titles exist, and the rules.
 local CollectionSets = require("../src/shared/Config/CollectionSets")
 local Cosmetics = require("../src/shared/Config/Cosmetics")
 local Events = require("../src/shared/Config/Events")
@@ -27,6 +27,14 @@ for _, set in sets do
 		end
 		assert(not seen[itemId], itemId .. " is in " .. tostring(seen[itemId]) .. " and " .. set.id)
 		seen[itemId] = set.id
+	end
+end
+for _, page in CollectionSets.pages do
+	for _, itemId in page.items do
+		assert(Items.byId[itemId], page.id .. ": unknown item " .. itemId)
+		assert(not seen[itemId], itemId .. " is in " .. tostring(seen[itemId]) .. " and " .. page.id)
+		seen[itemId] = page.id
+		assert(setOf[itemId] == nil, itemId .. ": a page gives no sale bonus")
 	end
 end
 for itemId in Items.byId do

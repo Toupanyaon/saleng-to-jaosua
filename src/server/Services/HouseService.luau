@@ -138,6 +138,18 @@ local function evOfFor(unlocked: { [string]: boolean }): (string) -> number
 	end
 end
 
+-- The pile types a worker can really find in a zone: those standing in the map.
+local function pileTypesIn(zoneId: string): { string }
+	local list, seen = {}, {}
+	for _, spot in spotsByZone[zoneId] or {} do
+		if not seen[spot.pileType] then
+			seen[spot.pileType] = true
+			table.insert(list, spot.pileType)
+		end
+	end
+	return if #list > 0 then list else Zones.byId[zoneId].piles
+end
+
 -- Recomputes zones and piles when anything they depend on changed.
 local function assign(player: Player, data: DataService.PlayerData, state: Work)
 	local unlocked = data.UnlockedZones
@@ -162,7 +174,7 @@ local function assign(player: Player, data: DataService.PlayerData, state: Work)
 
 	local evOf = evOfFor(unlocked)
 	local auto = WorkerLogic.autoZone(Zones.order, unlocked, function(zoneId)
-		local best = WorkerLogic.bestPileType(Zones.byId[zoneId].piles, evOf)
+		local best = WorkerLogic.bestPileType(pileTypesIn(zoneId), evOf)
 		return if best then evOf(best) / House.SECONDS_PER_ITEM[zoneId] else 0
 	end)
 	local zones = {}
@@ -199,7 +211,7 @@ local function addFinds(player: Player, data: DataService.PlayerData, state: Wor
 	local spot = state.piles[i] and spots[state.piles[i]]
 	local pileType = if spot
 		then spot.pileType
-		else WorkerLogic.bestPileType(Zones.byId[state.zones[i]].piles, evOfFor(data.UnlockedZones)) or "household"
+		else WorkerLogic.bestPileType(pileTypesIn(state.zones[i]), evOfFor(data.UnlockedZones)) or "household"
 	local added = 0
 	for _ = 1, count do
 		if EmpireLogic.freeSpace(storage, capacity) <= 0 then
@@ -220,6 +232,7 @@ local function addFinds(player: Player, data: DataService.PlayerData, state: Wor
 			elseif safe and safe.rarity == "Legendary" then safe
 			else nil
 		if legend then
+			PlayerEvents.fire("legendary", player, legend.id) -- DeedService
 			Net.Notify:FireAllClients(
 				string.format("👷 ลูกน้องของ %s เจอ%s!", player.DisplayName, legend.name),
 				"Legendary"
@@ -776,13 +789,13 @@ local function step(player: Player, seconds: number)
 	end
 end
 
--- Piles workers can go to: every normal pile in the map, by zone (event piles come and go).
+-- Piles workers can go to, by zone (not event piles, which come and go, or hidden stashes).
 local function registerSpot(part: Instance)
 	if not part:IsA("BasePart") or part:GetAttribute("IsEvent") == true then
 		return
 	end
 	local pileType = part:GetAttribute("PileType")
-	if type(pileType) ~= "string" or not LootTables.piles[pileType] or pileType == LootTables.EVENT_PILE_TYPE then
+	if type(pileType) ~= "string" or not LootTables.piles[pileType] or LootTables.NO_WORKERS[pileType] then
 		return
 	end
 	nextSpotId += 1

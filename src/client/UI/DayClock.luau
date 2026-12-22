@@ -25,4 +25,15 @@ function DayClock.isNight(): boolean
 	return (DayClock.phase()) == "night"
 end
 
+-- The game clock, hours 0..24 (the same as the server's Clock.hour).
+function DayClock.hour(): number
+	return DayNight.clockHour(
+		DayClock.now(),
+		DayNightConfig.CYCLE,
+		DayNightConfig.DAY_SECONDS,
+		DayNightConfig.DAY_START_CLOCK,
+		DayNightConfig.NIGHT_START_CLOCK
+	)
+end
+
 return DayClock

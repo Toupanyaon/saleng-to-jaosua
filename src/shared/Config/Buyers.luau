@@ -35,6 +35,10 @@ local byId: { [string]: Buyer } = {
 			plasticStool = 1,
 			aluminumPot = 1,
 			oldTiffin = 0.5,
+			fanMotor = 1,
+			iceChest = 0.5,
+			candyJar = 0.5,
+			kiteOld = 0.5,
 		},
 	},
 	dealerVan = {
@@ -55,6 +59,7 @@ local byId: { [string]: Buyer } = {
 			arcadeCabinet = 1.1,
 			transistorRadio = 1.2,
 			filmCamera = 1,
+			fanMotor = 1.2,
 		},
 	},
 	antiqueShop = {
@@ -73,6 +78,14 @@ local byId: { [string]: Buyer } = {
 			transistorRadio = 1,
 			filmCamera = 1.1,
 			stormLantern = 1.1,
+			candyJar = 1,
+			kiteOld = 1,
+			longtailModel = 1,
+			musicBox = 1,
+			movieTicket = 1,
+			stampSet = 1.1,
+			iceChest = 0.8,
+			brassBell = 1,
 		},
 	},
 	goldShop = {
@@ -82,6 +95,8 @@ local byId: { [string]: Buyer } = {
 			goldNecklace = 1,
 			goldBar = 1,
 			goldPocketWatch = 1,
+			oldCoins = 1,
+			brassLighter = 0.8,
 		},
 	},
 	brassShop = {
@@ -96,6 +111,10 @@ local byId: { [string]: Buyer } = {
 			lacquerCabinet = 1,
 			brassNoodlePot = 1.2,
 			stormLantern = 1,
+			iceChest = 1,
+			brassBell = 1.2,
+			brassLighter = 1,
+			longtailModel = 0.9,
 		},
 	},
 	-- The far end of the community zone, outside the safe zone: factory goods have to be hauled here.

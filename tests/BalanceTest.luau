@@ -22,7 +22,23 @@ local function valueOfFind(entryId: string, rand: () -> number): number
 end
 
 local DIGS = 100000
-local pileOrder = { "household", "market", "electronics", "nightMarket", "templeDistrict", "truck" }
+local pileOrder = {
+	"household",
+	"market",
+	"electronics",
+	"nightMarket",
+	"templeDistrict",
+	"truck",
+	"restaurantBack",
+	"repairBack",
+	"canalSide",
+	"windBlown",
+	"floodDebris",
+	"hiddenStash",
+}
+for pileType in LootTables.piles do
+	assert(table.find(pileOrder, pileType), pileType .. " is not simulated")
+end
 for _, pileType in pileOrder do
 	local pile = LootTables.piles[pileType]
 	local rand = seeded(4242)

@@ -287,6 +287,9 @@ local function findNormal(
 	if rank >= Items.RARITY_ORDER.Rare then
 		DailyService:Progress(player, "findRare", 1)
 	end
+	if granted.rarity == "Legendary" or Items.byId[foundId].rarity == "Legendary" then
+		PlayerEvents.fire("legendary", player, foundId) -- DeedService
+	end
 	if granted.rarity == "Legendary" then
 		Net.Notify:FireAllClients(string.format("📢 %s เจอ %s!", player.DisplayName, granted.name), "Legendary")
 	end
@@ -381,12 +384,11 @@ local function onDig(player: Player, pile: Pile)
 		data.TotalDigs += 1
 		Net.LootFound:FireClient(player, eventItemId, nil, pile.part.Position)
 	else
-		-- Night (R3): a normal pile (not the garbage truck's) may give a night item instead.
+		-- Night (R3): a pile (not the garbage truck's or a hidden stash) may give a night item instead.
 		local isNight = Clock.isNight()
 		local nightItem = isNight
 			and not firstDig
-			and not pile.isEvent
-			and pile.pileType ~= LootTables.EVENT_PILE_TYPE
+			and not LootTables.NO_NIGHT_ITEMS[pile.pileType]
 			and DigLogic.roll(rand, nightItemChance())
 		if isNight then
 			PlayerEvents.fire("stat", player, "nightDigs", 1)

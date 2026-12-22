@@ -42,11 +42,22 @@ end
 for pileType, pile in LootTables.piles do
 	checkEntries("pile " .. pileType, pile.entries)
 	assert(pile.maxCharges > 0, pileType .. ": maxCharges must be > 0")
-	if pileType ~= LootTables.EVENT_PILE_TYPE then
+	if not LootTables.EVENT_PILES[pileType] then
 		assert(pile.respawnSeconds > 0, pileType .. ": a map pile needs respawnSeconds > 0 or it never comes back")
 	end
 end
 checkEntries("safe", LootTables.safe)
+
+for _, list in { LootTables.EVENT_PILES, LootTables.NO_WORKERS, LootTables.NO_NIGHT_ITEMS } do
+	for pileType in list do
+		assert(LootTables.piles[pileType], pileType .. " is not a pile")
+	end
+end
+for pileType in LootTables.EVENT_PILES do
+	local pile = LootTables.piles[pileType]
+	assert(pile.regenSeconds == 0 and pile.respawnSeconds == 0, pileType .. ": an event pile never comes back")
+	assert(LootTables.NO_WORKERS[pileType], pileType .. ": workers can't go to event piles")
+end
 
 assert(Items.byId[LootTables.FIRST_DIG_ITEM], "FIRST_DIG_ITEM is not an item")
 assert(LootTables.piles[LootTables.EVENT_PILE_TYPE], "EVENT_PILE_TYPE is not a pile")

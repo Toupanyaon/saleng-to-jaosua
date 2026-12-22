@@ -20,7 +20,7 @@ local byId: { [string]: Zone } = {
 		icon = "🏘️",
 		cost = 0,
 		shops = { "scrapShop", "repairShop", "factoryBuyer" },
-		piles = { "household", "electronics" },
+		piles = { "household", "electronics", "restaurantBack", "repairBack", "canalSide" },
 	},
 	nightMarket = {
 		id = "nightMarket",
@@ -29,7 +29,7 @@ local byId: { [string]: Zone } = {
 		cost = 13000,
 		requiresVehicle = "motorSaleng",
 		shops = { "antiqueShop", "goldShop" },
-		piles = { "market", "nightMarket" },
+		piles = { "market", "nightMarket", "restaurantBack" },
 	},
 	temple = {
 		id = "temple",
@@ -38,7 +38,7 @@ local byId: { [string]: Zone } = {
 		cost = 110_000,
 		requiresVehicle = "pickup",
 		shops = { "brassShop" },
-		piles = { "templeDistrict" },
+		piles = { "templeDistrict", "canalSide" },
 	},
 }
 

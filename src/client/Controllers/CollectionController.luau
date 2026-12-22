@@ -41,7 +41,20 @@ for i, rarity in RARITY_ORDER do
 end
 local BONUS_PERCENT = math.floor(CollectionSets.BONUS * 100 + 0.5)
 local SETS = SetLogic.all(CollectionSets, Events.list)
-local PILE_ORDER = { "household", "market", "electronics", "truck", "nightMarket", "templeDistrict" }
+local PILE_ORDER = {
+	"household",
+	"market",
+	"electronics",
+	"truck",
+	"nightMarket",
+	"templeDistrict",
+	"restaurantBack",
+	"repairBack",
+	"canalSide",
+	"windBlown",
+	"floodDebris",
+	"hiddenStash",
+}
 
 local CollectionController = {}
 
@@ -219,6 +232,38 @@ local function eventOfSet(set: SetLogic.SetDef): Events.EventDef?
 	return nil
 end
 
+-- Item tiles, common to legendary. `missed`: an event that is over.
+local function addTiles(
+	items: { string },
+	isEvent: boolean,
+	found: { [string]: boolean },
+	missed: boolean,
+	order: number
+)
+	local gridFrame = tileGrid(order)
+	local ids = table.clone(items)
+	local function itemOf(id: string): any
+		return if isEvent then Events.itemById[id] else Items.byId[id]
+	end
+	table.sort(ids, function(x, y)
+		local a, b = itemOf(x), itemOf(y)
+		if RARITY_RANK[a.rarity] ~= RARITY_RANK[b.rarity] then
+			return RARITY_RANK[a.rarity] < RARITY_RANK[b.rarity]
+		end
+		if a.value ~= b.value then
+			return a.value < b.value
+		end
+		return x < y
+	end)
+	for i, id in ids do
+		addTile(itemOf(id), {
+			hidden = not found[id],
+			hiddenText = if missed and not found[id] then "พลาดแล้ว" else nil,
+			order = i,
+		}, gridFrame)
+	end
+end
+
 -- One set: a header with progress, a line with its reward (or what it gives now), then its tiles.
 -- Zone sets are sorted common to legendary. Returns false if the set is hidden (an event not yet on).
 local function addSet(set: SetLogic.SetDef, found: { [string]: boolean }, isDone: boolean, order: number): boolean
@@ -256,28 +301,7 @@ local function addSet(set: SetLogic.SetDef, found: { [string]: boolean }, isDone
 		TextSize = 15,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, list)
-	local gridFrame = tileGrid(order + 2)
-	local ids = table.clone(set.items)
-	local function itemOf(id: string): any
-		return if set.event then Events.itemById[id] else Items.byId[id]
-	end
-	table.sort(ids, function(x, y)
-		local a, b = itemOf(x), itemOf(y)
-		if RARITY_RANK[a.rarity] ~= RARITY_RANK[b.rarity] then
-			return RARITY_RANK[a.rarity] < RARITY_RANK[b.rarity]
-		end
-		if a.value ~= b.value then
-			return a.value < b.value
-		end
-		return x < y
-	end)
-	for i, id in ids do
-		addTile(itemOf(id), {
-			hidden = not found[id],
-			hiddenText = if status == "over" and not found[id] then "พลาดแล้ว" else nil,
-			order = i,
-		}, gridFrame)
-	end
+	addTiles(set.items, set.event == true, found, status == "over", order + 2)
 	return true
 end
 
@@ -419,6 +443,21 @@ function refresh()
 			shown += 1
 			doneCount += if isDone then 1 else 0
 		end
+	end
+
+	-- Pages without a reward (R4): things found where they belong, and in secret spots.
+	for i, bookPage in CollectionSets.pages do
+		local got = 0
+		for _, itemId in bookPage.items do
+			got += if found[itemId] then 1 else 0
+		end
+		local order = #SETS * 3 + i * 2
+		header(
+			string.format("%s %s  %d/%d", bookPage.icon, bookPage.name, got, #bookPage.items),
+			Theme.goldLight,
+			order
+		)
+		addTiles(bookPage.items, false, found, false, order + 1)
 	end
 
 	-- The story page (R3 S4): เถ้าแก่เฮง's chest, given by the last chapter. It is not an item: it

@@ -329,6 +329,8 @@ local function onSteal(thief: Player, victim: Player)
 
 	lastSteal[thief] = now
 	protectedUntil[victim] = now + StealRules.VICTIM_PROTECTION
+	PlayerEvents.fire("stole", thief, itemId)
+	PlayerEvents.fire("robbed", victim, itemId)
 
 	local item = Items.byId[itemId]
 	Net.Notify:FireClient(

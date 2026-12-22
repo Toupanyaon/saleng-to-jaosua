@@ -109,7 +109,7 @@ local function watch(player: Player)
 			data.TutorialStep = 99
 			Migrate.run(data, function()
 				return 1
-			end, House.roomsList())
+			end, House.roomsList(), DataService.isLegendary)
 			PlayerStateService:Refresh(player)
 		end
 	end)

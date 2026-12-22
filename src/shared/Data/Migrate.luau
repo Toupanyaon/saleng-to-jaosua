@@ -2,11 +2,11 @@
 -- Player data migrations. ProfileStore's Reconcile() already fills new fields from the template;
 -- these functions fix up meaning for older saves. Never delete or repurpose an existing field.
 -- Pure module (no Roblox APIs, no requires) so Lune can test it: the caller passes the vehicle
--- tier lookup and the house rooms list (Config/House.roomsList()).
+-- tier lookup, the house rooms list (Config/House.roomsList()) and which items are Legendary.
 
 local Migrate = {}
 
-Migrate.CURRENT_VERSION = 3
+Migrate.CURRENT_VERSION = 4
 
 -- Zones an existing vehicle already proves the player could reach before zones existed.
 -- vehicleTier: 1 = saleng, 2 = motorSaleng, 3 = pickup, ...
@@ -21,8 +21,13 @@ end
 
 -- Brings `data` up to CURRENT_VERSION in place. Returns the version it started at.
 -- `tierOf` maps a vehicle id to its 1-based tier (unknown ids -> 1). `houseRooms[i]` is the worker
--- rooms of house level i - 1.
-function Migrate.run(data: any, tierOf: (string) -> number, houseRooms: { number }): number
+-- rooms of house level i - 1. `isLegendary` says whether an item id is Legendary.
+function Migrate.run(
+	data: any,
+	tierOf: (string) -> number,
+	houseRooms: { number },
+	isLegendary: (string) -> boolean
+): number
 	local from = if type(data.DataVersion) == "number" then data.DataVersion else 1
 
 	if from < 2 then
@@ -64,6 +69,23 @@ function Migrate.run(data: any, tierOf: (string) -> number, houseRooms: { number
 			data.Story.Step = 1
 		end
 		data.DataVersion = 3
+	end
+
+	if from < 4 then
+		-- The tutorial gained two steps (the house and the first worker) before its last one (R4).
+		if data.TutorialStep == 6 then
+			data.TutorialStep = 8
+		end
+		-- Legendaries found so far: the book only knows which kinds, not how many of each.
+		local legendaries = 0
+		for itemId, found in data.Index or {} do
+			if found == true and isLegendary(itemId) then
+				legendaries += 1
+			end
+		end
+		data.Deeds = data.Deeds or {}
+		data.Deeds.LegendaryFound = legendaries
+		data.DataVersion = 4
 	end
 
 	return from

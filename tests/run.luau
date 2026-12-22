@@ -13,6 +13,7 @@ local suites = {
 	"CollectionLogicTest",
 	"GameDayTest",
 	"DayNightTest",
+	"ShopHoursTest",
 	"WorkerLogicTest",
 	"VillagerLogicTest",
 	"StoryLogicTest",

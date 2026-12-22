@@ -33,4 +33,20 @@ function DayNight.daySecondsBetween(from: number, to: number, cycle: number, day
 	return dayUpTo(to) - dayUpTo(from)
 end
 
+-- The game clock at unix time `now`: hours 0..24 (fractions included), the same as Lighting.ClockTime.
+-- The day runs from `dayStart` to `nightStart` o'clock, the night for the 12 hours after that.
+function DayNight.clockHour(
+	now: number,
+	cycle: number,
+	daySeconds: number,
+	dayStart: number,
+	nightStart: number
+): number
+	local phase, _, progress = DayNight.phase(now, cycle, daySeconds)
+	if phase == "day" then
+		return dayStart + (nightStart - dayStart) * progress
+	end
+	return (nightStart + (24 - (nightStart - dayStart)) * progress) % 24
+end
+
 return DayNight

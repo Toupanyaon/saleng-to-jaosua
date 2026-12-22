@@ -128,6 +128,117 @@ local piles: { [string]: PileDef } = {
 			{ id = "oldSafe", weight = 0.5, luckScaled = true },
 		},
 	},
+	-- Piles where they belong (R4, docs/plan/r4-claude-code-prompt.md 5.3): behind restaurants and
+	-- repair shops, along the canal, after wind and floods, and one in each secret spot.
+	restaurantBack = {
+		name = "กองหลังร้านอาหาร",
+		maxCharges = 10,
+		regenSeconds = 6,
+		respawnSeconds = 30,
+		entries = {
+			{ id = "glassBottle", weight = 22 },
+			{ id = "can", weight = 20 },
+			{ id = "aluminumPot", weight = 18 },
+			{ id = "cardboard", weight = 13 },
+			{ id = "plasticStool", weight = 12 },
+			{ id = "oldTiffin", weight = 6 },
+			{ id = "iceChest", weight = 5, luckScaled = true },
+			{ id = "brassNoodlePot", weight = 2, luckScaled = true },
+			{ id = "foodCabinet", weight = 1.7, luckScaled = true },
+			{ id = "jukebox", weight = 0.15, luckScaled = true },
+			{ id = "oldSafe", weight = 0.15, luckScaled = true },
+		},
+	},
+	repairBack = {
+		name = "กองหลังร้านซ่อม",
+		maxCharges = 10,
+		regenSeconds = 6,
+		respawnSeconds = 30,
+		entries = {
+			{ id = "copperWire", weight = 25 },
+			{ id = "fanMotor", weight = 22 },
+			{ id = "carBattery", weight = 18 },
+			{ id = "steelBar", weight = 12 },
+			{ id = "can", weight = 8 },
+			{ id = "crtTv", weight = 7, luckScaled = true },
+			{ id = "oldFan", weight = 5, luckScaled = true },
+			{ id = "neonSign", weight = 1.5, luckScaled = true },
+			{ id = "arcadeCabinet", weight = 1, luckScaled = true },
+			{ id = "oldSafe", weight = 0.5, luckScaled = true },
+		},
+	},
+	canalSide = {
+		name = "กองริมคลอง",
+		maxCharges = 10,
+		regenSeconds = 6,
+		respawnSeconds = 30,
+		entries = {
+			{ id = "plasticBottle", weight = 28 },
+			{ id = "glassBottle", weight = 18 },
+			{ id = "woodenWindow", weight = 14 },
+			{ id = "newspaper", weight = 10 },
+			{ id = "plasticStool", weight = 10 },
+			{ id = "candyJar", weight = 8, luckScaled = true },
+			{ id = "brassBell", weight = 6, luckScaled = true },
+			{ id = "celadonVase", weight = 3, luckScaled = true },
+			{ id = "longtailModel", weight = 2.5, luckScaled = true },
+			{ id = "lacquerCabinet", weight = 0.3, luckScaled = true },
+			{ id = "oldSafe", weight = 0.2, luckScaled = true },
+		},
+	},
+	windBlown = {
+		name = "กองที่ลมพัดมารวม",
+		maxCharges = 15,
+		regenSeconds = 0,
+		respawnSeconds = 0,
+		entries = {
+			{ id = "plasticBottle", weight = 30 },
+			{ id = "newspaper", weight = 25 },
+			{ id = "cardboard", weight = 20 },
+			{ id = "emptyPaper", weight = 10 },
+			{ id = "plasticStool", weight = 5 },
+			{ id = "kiteOld", weight = 8, luckScaled = true },
+			{ id = "neonSign", weight = 1.8, luckScaled = true },
+			{ id = "goldNecklace", weight = 0.2, luckScaled = true },
+		},
+	},
+	floodDebris = {
+		name = "กองของลอยน้ำ",
+		maxCharges = 15,
+		regenSeconds = 0,
+		respawnSeconds = 0,
+		entries = {
+			{ id = "plasticBottle", weight = 25 },
+			{ id = "glassBottle", weight = 20 },
+			{ id = "can", weight = 12 },
+			{ id = "aluminumPot", weight = 12 },
+			{ id = "plasticStool", weight = 10 },
+			{ id = "candyJar", weight = 12, luckScaled = true },
+			{ id = "foodCabinet", weight = 5, luckScaled = true },
+			{ id = "longtailModel", weight = 3.5, luckScaled = true },
+			{ id = "jukebox", weight = 0.3, luckScaled = true },
+			{ id = "oldSafe", weight = 0.2, luckScaled = true },
+		},
+	},
+	hiddenStash = {
+		name = "กองลับ",
+		maxCharges = 5,
+		regenSeconds = 0,
+		respawnSeconds = 900,
+		entries = {
+			{ id = "movieTicket", weight = 20, luckScaled = true },
+			{ id = "newspaper", weight = 15 },
+			{ id = "oldTiffin", weight = 15 },
+			{ id = "copperWire", weight = 15 },
+			{ id = "woodenWindow", weight = 10 },
+			{ id = "brassLamp", weight = 9, luckScaled = true },
+			{ id = "stampSet", weight = 6, luckScaled = true },
+			{ id = "musicBox", weight = 5, luckScaled = true },
+			{ id = "oldCoins", weight = 3.5, luckScaled = true },
+			{ id = "brassLighter", weight = 0.8, luckScaled = true },
+			{ id = "oldSafe", weight = 0.7, luckScaled = true },
+		},
+	},
 }
 
 return {
@@ -154,5 +265,10 @@ return {
 	EARLY_PITY_LIMIT = 25, -- same, until the player has found their first Rare+
 
 	EVENT_PILE_TYPE = "truck",
+	-- Piles that appear for a while and are gone once emptied (never placed in the map).
+	EVENT_PILES = { truck = true, windBlown = true, floodDebris = true } :: { [string]: boolean },
+	-- Workers never go to these, and night items never come from these.
+	NO_WORKERS = { truck = true, windBlown = true, floodDebris = true, hiddenStash = true } :: { [string]: boolean },
+	NO_NIGHT_ITEMS = { truck = true, hiddenStash = true } :: { [string]: boolean },
 	EVENT_LIFETIME = 180, -- seconds before an untouched event pile disappears
 }

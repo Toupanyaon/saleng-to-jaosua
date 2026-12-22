@@ -16,7 +16,10 @@ local function tierOf(vehicleId: string): number?
 	return nil
 end
 
--- Every shop and every map pile sits in exactly one zone.
+-- Every shop sits in exactly one zone, and so does every map pile except those that follow a kind of
+-- place found in two zones (R4): restaurants and the canal.
+local SHARED_PILES = { restaurantBack = 2, canalSide = 2 }
+local pileCount: { [string]: number } = {}
 local shopZone: { [string]: string } = {}
 local pileZone: { [string]: string } = {}
 for _, zoneId in Zones.order do
@@ -29,8 +32,10 @@ for _, zoneId in Zones.order do
 	end
 	for _, pileType in zone.piles do
 		assert(LootTables.piles[pileType], zoneId .. ": unknown pile " .. pileType)
-		assert(not pileZone[pileType], pileType .. " is in two zones")
+		pileCount[pileType] = (pileCount[pileType] or 0) + 1
+		assert(pileCount[pileType] <= (SHARED_PILES[pileType] or 1), pileType .. " is in too many zones")
 		pileZone[pileType] = zoneId
+		assert(not LootTables.NO_WORKERS[pileType], pileType .. " is not a normal map pile")
 	end
 	if zone.requiresVehicle then
 		assert(tierOf(zone.requiresVehicle), zoneId .. ": unknown vehicle " .. zone.requiresVehicle)
@@ -40,7 +45,7 @@ for _, buyerId in Buyers.order do
 	assert(shopZone[buyerId], buyerId .. " is not in any zone")
 end
 for pileType in LootTables.piles do
-	assert(pileType == LootTables.EVENT_PILE_TYPE or pileZone[pileType], pileType .. " is not in any zone")
+	assert(LootTables.NO_WORKERS[pileType] or pileZone[pileType], pileType .. " is not in any zone")
 end
 assert(Zones.byId[Zones.DEFAULT_ID].cost == 0, "the default zone must be free")
 for i = 2, #Zones.order do

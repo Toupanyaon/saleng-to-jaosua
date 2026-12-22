@@ -209,6 +209,14 @@ local list: { Achievement } = {
 		target = 250,
 	},
 	{
+		id = "sell275",
+		name = "ขายของ 275 รอบ",
+		icon = "🏪",
+		kind = "stat",
+		stat = "sales",
+		target = 275,
+	},
+	{
 		id = "sell300",
 		name = "ขายของ 300 รอบ",
 		icon = "🏪",
@@ -231,6 +239,14 @@ local list: { Achievement } = {
 		kind = "stat",
 		stat = "rares",
 		target = 100,
+	},
+	{
+		id = "rare800",
+		name = "เจอของหายาก 800 ชิ้น",
+		icon = "💎",
+		kind = "stat",
+		stat = "rares",
+		target = 800,
 	},
 	{
 		id = "rare900",

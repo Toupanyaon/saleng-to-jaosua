@@ -29,4 +29,18 @@ assert(DayNight.daySecondsBetween(base + 800, base + 1300, C, D) == 40 + 100, "a
 assert(DayNight.daySecondsBetween(base, base + 8 * 3600, C, D) == 24 * 840, "8 hours = 24 cycles")
 assert(DayNight.daySecondsBetween(base + 50, base + 50, C, D) == 0, "empty range")
 
+-- The game clock follows Lighting.ClockTime: 06:00 at the start of the day, 18:00 at nightfall.
+local function hour(t: number): number
+	return DayNight.clockHour(t, C, D, Config.DAY_START_CLOCK, Config.NIGHT_START_CLOCK)
+end
+assert(hour(base) == 6 and hour(base + 420) == 12, "sunrise is 6:00, the middle of the day noon")
+assert(hour(base + 840) == 18 and hour(base + 1020) == 0, "nightfall is 18:00, half the night midnight")
+assert(math.abs(hour(base + 1200 - 0.001) - 6) < 0.001, "the night ends at 6:00")
+-- The formula the sky used before it was shared (DayNightController, R3).
+for t = 0, C - 1, 7 do
+	local p, _, share = DayNight.phase(base + t, C, D)
+	local old = if p == "day" then 6 + (18 - 6) * share else (18 + 12 * share) % 24
+	assert(math.abs(hour(base + t) - old) < 1e-9, "same as the sky at " .. t)
+end
+
 return nil

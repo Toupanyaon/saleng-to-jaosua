@@ -50,15 +50,6 @@ local function clockText(seconds: number): string
 	return string.format("%d:%02d", seconds // 60, seconds % 60)
 end
 
--- Lighting.ClockTime for this moment of the cycle.
-local function skyClock(phase: string, progress: number): number
-	if phase == "day" then
-		return DayNightConfig.DAY_START_CLOCK
-			+ (DayNightConfig.NIGHT_START_CLOCK - DayNightConfig.DAY_START_CLOCK) * progress
-	end
-	return (DayNightConfig.NIGHT_START_CLOCK + 12 * progress) % 24
-end
-
 -- How dark it is (0 day .. 1 night), with an hour of dusk and dawn at each end of the night.
 local function darkness(phase: string, progress: number, secondsLeft: number): number
 	if phase == "night" then
@@ -148,7 +139,7 @@ function DayNightController:Start()
 			else math.max(inMarketBlend - step, target)
 
 		local look = dark + (1 - dark) * inMarketBlend -- how night-like the screen is
-		local clock = skyClock(phase, progress)
+		local clock = DayClock.hour()
 		if inMarketBlend > 0 then
 			-- Ease the sky towards the market's evening (the shortest way round the clock).
 			local delta = (NIGHT_MARKET_CLOCK - clock + 12) % 24 - 12

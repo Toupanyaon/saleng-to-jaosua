@@ -17,9 +17,9 @@ export type SetDef = {
 return {
 	BONUS = 0.1, -- +10% sale price for the items of a finished set
 
-	-- Every item that is not an event item belongs to exactly one zone set: the zone where it is
-	-- first found (items shared with later zones stay in the community set). Safe contents come
-	-- from safes in community piles.
+	-- Every item that is not an event item belongs to exactly one zone set or page (below). A zone
+	-- set has what is first found there (items shared with later zones stay in the community set).
+	-- Safe contents come from safes in community piles.
 	sets = {
 		{
 			id = "community",
@@ -76,6 +76,22 @@ return {
 			items = { "copperCoil", "repairedFan", "aluminumBlock", "plasticPellets" },
 		},
 	} :: { SetDef },
+
+	-- Pages in the book that are not sets (R4): no title, no scene, no sale bonus.
+	pages = {
+		{
+			id = "places",
+			name = "ของตามที่",
+			icon = "📍",
+			items = { "kiteOld", "candyJar", "longtailModel", "iceChest", "fanMotor", "brassBell" },
+		},
+		{
+			id = "secrets",
+			name = "ของจากที่ลับ",
+			icon = "✨",
+			items = { "movieTicket", "stampSet", "oldCoins", "musicBox", "brassLighter" },
+		},
+	} :: { { id: string, name: string, icon: string, items: { string } } },
 
 	-- One title per dated event (Config/Events id -> title id). The set's items are the event's.
 	EVENT_TITLES = {

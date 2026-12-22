@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local ProfileStore = require(script.Parent.Parent.Packages.ProfileStore)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Migrate = require(Shared.Data.Migrate)
+local Items = require(Shared.Config.Items)
 local Upgrades = require(Shared.Config.Upgrades)
 local House = require(Shared.Config.House)
 
@@ -79,7 +80,7 @@ export type PlayerData = {
 	SpecialPaint: string?, -- cosmetic paint id in use; nil = PaintIndex
 	FreeSafes: number,
 	-- Onboarding
-	TutorialStep: number, -- 0 not started, 1..6 steps, 99 done or skipped
+	TutorialStep: number, -- 0 not started, 1.. steps (Config/Tutorial), 99 done or skipped
 	-- Referral
 	ReferredBy: number?,
 	ReferralRewarded: boolean,
@@ -93,6 +94,35 @@ export type PlayerData = {
 	Stats: { [string]: number }, -- lifetime counters (Config/Achievements.STATS), missing = 0
 	Achievements: { [string]: boolean }, -- achievement ids done
 	CollectionSets: { [string]: boolean }, -- finished collection-book set ids (R4)
+	-- Living village (version 4, docs/plan/r4-claude-code-prompt.md section 2)
+	CharQuests: { -- character id -> personal quest. `Quests` above is the daily quests.
+		[string]: {
+			Ep: number, -- episodes finished, 0..3
+			Step: number,
+			Progress: number,
+			ReadyDay: number, -- game day after which the next episode can open
+			Done: boolean,
+			Target: number?, -- fixed when the episode starts (it scales with the vehicle then)
+		},
+	},
+	ShopSales: { [string]: number }, -- buyer id -> sales made there (one per sale, not per item)
+	ShopBonus: { [string]: number }, -- buyer id -> lasting price bonus from its keeper's quests
+	Secrets: { Found: { [string]: boolean }, Steps: { [string]: any } },
+	LoreRead: { [string]: boolean }, -- item ids whose story was opened
+	Stall: { -- the player market
+		Listings: { [string]: { item: string, price: number, createdAt: number } },
+		Received: { [string]: boolean }, -- listing ids already paid out
+	},
+	Buffs: { [string]: number }, -- buff id -> os.time() it ends (real time, unlike Potions)
+	Deeds: { -- what villagers remember
+		StoleItems: number,
+		GotRobbed: number,
+		LegendaryFound: number,
+		TrainWaves: number,
+		DogsFed: { [string]: boolean },
+		NightDigs: number,
+	},
+	Pets: { Dog: boolean, DogShown: boolean },
 }
 
 local TEMPLATE: PlayerData = {
@@ -134,6 +164,15 @@ local TEMPLATE: PlayerData = {
 	Stats = {},
 	Achievements = {},
 	CollectionSets = {},
+	CharQuests = {},
+	ShopSales = {},
+	ShopBonus = {},
+	Secrets = { Found = {}, Steps = {} },
+	LoreRead = {},
+	Stall = { Listings = {}, Received = {} },
+	Buffs = {},
+	Deeds = { StoleItems = 0, GotRobbed = 0, LegendaryFound = 0, TrainWaves = 0, DogsFed = {}, NightDigs = 0 },
+	Pets = { Dog = false, DogShown = true },
 }
 
 local PLAYTIME_TICK = 5
@@ -145,6 +184,12 @@ local profiles: { [Player]: any } = {}
 local loadedCallbacks: { (Player, PlayerData) -> () } = {}
 
 local DataService = {}
+
+-- For Migrate.
+function DataService.isLegendary(itemId: string): boolean
+	local item = Items.byId[itemId]
+	return item ~= nil and item.rarity == "Legendary"
+end
 
 -- The player's live data, or nil if not loaded yet / session ended. Callers must handle nil.
 function DataService:Get(player: Player): PlayerData?
@@ -211,7 +256,7 @@ local function onPlayerAdded(player: Player)
 			end
 		end
 		return 1
-	end, House.roomsList())
+	end, House.roomsList(), DataService.isLegendary)
 
 	profile.OnSessionEnd:Connect(function()
 		profiles[player] = nil

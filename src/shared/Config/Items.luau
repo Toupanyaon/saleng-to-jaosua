@@ -65,6 +65,19 @@ add("stormLantern", "ตะเกียงเจ้าพายุ", "Rare", 320
 add("transistorRadio", "วิทยุทรานซิสเตอร์โบราณ", "Epic", 2200, "📻")
 add("filmCamera", "กล้องฟิล์มเก่า", "Epic", 2600, "📷")
 add("goldPocketWatch", "นาฬิกาพกทองคำ", "Legendary", 30000, "⌚")
+-- Things found where they belong (R4 V0, docs/plan/r4-claude-code-prompt.md 5.1): each only in the
+-- piles of its place, or in the hidden stashes of the secret spots.
+add("kiteOld", "ว่าวจุฬาเก่า", "Rare", 280, "🪁")
+add("candyJar", "ขวดโหลขนมโบราณ", "Rare", 300, "🍬")
+add("longtailModel", "เรือหางยาวจำลอง", "Epic", 2800, "🛶")
+add("iceChest", "ถังน้ำแข็งสังกะสีโบราณ", "Rare", 340, "🛢️")
+add("fanMotor", "มอเตอร์พัดลมทองแดง", "Uncommon", 70, "⚙️")
+add("brassBell", "กระดิ่งเรือทองเหลือง", "Rare", 360, "🔔")
+add("movieTicket", "ตั๋วหนังกลางแปลงเก่า", "Rare", 400, "🎟️")
+add("stampSet", "แสตมป์ชุดหายาก", "Epic", 3000, "✉️")
+add("oldCoins", "เหรียญบาทรุ่นเก่า", "Epic", 4000, "🔘")
+add("musicBox", "กล่องดนตรีไขลาน", "Epic", 3500, "🎼")
+add("brassLighter", "ไฟแช็กทองเหลืองโบราณ", "Legendary", 28000, "🔥")
 -- Factory goods (empire level 3): fixed price, never in piles, own page in the collection book
 add("copperCoil", "ม้วนทองแดง", "Uncommon", 800, "🧲")
 add("repairedFan", "พัดลมซ่อมแล้ว", "Uncommon", 450, "🌬️")
@@ -111,6 +124,17 @@ local CATEGORY: { [string]: string } = {
 	transistorRadio = "electronics",
 	filmCamera = "electronics",
 	goldPocketWatch = "valuable",
+	kiteOld = "general",
+	candyJar = "antique",
+	longtailModel = "antique",
+	iceChest = "metal",
+	fanMotor = "metal",
+	brassBell = "antique",
+	movieTicket = "general",
+	stampSet = "valuable",
+	oldCoins = "valuable",
+	musicBox = "antique",
+	brassLighter = "valuable",
 	copperCoil = "metal",
 	repairedFan = "electronics",
 	aluminumBlock = "metal",

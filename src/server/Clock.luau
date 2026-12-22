@@ -43,6 +43,17 @@ function Clock.isNight(): boolean
 	return DayNight.isNight(Clock.cycleNow(), DayNightConfig.CYCLE, DayNightConfig.DAY_SECONDS)
 end
 
+-- The game clock, hours 0..24 (what Lighting.ClockTime shows outside the night market).
+function Clock.hour(): number
+	return DayNight.clockHour(
+		Clock.cycleNow(),
+		DayNightConfig.CYCLE,
+		DayNightConfig.DAY_SECONDS,
+		DayNightConfig.DAY_START_CLOCK,
+		DayNightConfig.NIGHT_START_CLOCK
+	)
+end
+
 function Clock.today(): number
 	return GameDay.index(Clock.now())
 end
