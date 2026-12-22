@@ -5,6 +5,7 @@
 -- exact odds (Roblox rules for random items; see Shared/Shop/ShopLogic).
 
 local CollectionService = game:GetService("CollectionService")
+local HttpService = game:GetService("HttpService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -128,6 +129,21 @@ local function luckLine(key: string): string?
 	return nil
 end
 
+-- Coffee is no use without a worker (the server checks it too).
+local function hasWorkers(): boolean
+	local ok, house = pcall(HttpService.JSONDecode, HttpService, attr("HouseState", "{}"))
+	return ok and type(house) == "table" and type(house.workers) == "number" and house.workers > 0
+end
+
+local function coffeeLine(): string?
+	if not hasWorkers() then
+		return "ต้องจ้างลูกน้องที่บ้านพักก่อน"
+	end
+	return if attr("WorkerCoffee", 0) > 0
+		then "กำลังใช้อยู่ ซื้อแล้วต่อเวลา"
+		else "นับเวลาเฉพาะตอนอยู่ในเกม"
+end
+
 -- The price Roblox charges (it can be changed in Creator Hub), asked once per id.
 local function priceText(id: number, kind: Enum.InfoType, fallback: number): string
 	if id == 0 and not RunService:IsStudio() then
@@ -238,7 +254,8 @@ end
 local function productRow(key: string, def: any, infoType: Enum.InfoType, owned: boolean, order: number)
 	local blocked = RANDOM[key] and attr("RandomItemsRestricted", false) == true
 	local onSale = def.id ~= 0 or RunService:IsStudio()
-	local buyable = onSale and not owned and not blocked
+	local locked = key == "workerCoffee" and not hasWorkers()
+	local buyable = onSale and not owned and not blocked and not locked
 	local isSafe = key == "premiumSafe" and not blocked
 	addRow({
 		icon = def.icon,
@@ -246,7 +263,7 @@ local function productRow(key: string, def: any, infoType: Enum.InfoType, owned:
 		text = if blocked
 			then "สินค้านี้ไม่เปิดขายในพื้นที่ของคุณ"
 			else def.text,
-		extra = if blocked then nil else luckLine(key),
+		extra = if blocked then nil elseif key == "workerCoffee" then coffeeLine() else luckLine(key),
 		button = if owned
 			then "มีแล้ว ✓"
 			elseif blocked then "—"

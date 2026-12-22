@@ -58,6 +58,7 @@ type Work = {
 	piles: { [number]: string }, -- the pile each worker works (spot id)
 	signature: string, -- what the assignment was computed from
 	full: boolean, -- storage was full on the last try
+	awake: boolean, -- working on the last step (day, or coffee at night)
 }
 type Visual = { config: Configuration, pile: string?, sleeping: boolean }
 
@@ -92,14 +93,10 @@ local function luckyEntries(key: string, entries: { WeightedTable.Entry }): { We
 	return cached
 end
 
-local function hasExtraRooms(_player: Player): boolean
-	return false -- the extraRooms Game Pass arrives in S5
-end
-
 local function maxWorkers(player: Player, data: DataService.PlayerData): number
 	return WorkerLogic.maxWorkers(
 		House.level(data.House.Level).rooms,
-		hasExtraRooms(player),
+		BonusService:Owns(player, "extraRooms"),
 		House.EXTRA_ROOMS,
 		#House.WORKER_PRICES
 	)
@@ -238,12 +235,14 @@ end
 local function publish(player: Player, data: DataService.PlayerData)
 	local state = work[player]
 	local storage = data.House.Storage
-	local perSecond = 0
+	local perSecond, offlinePerSecond = 0, 0
 	if state then
 		for i = 1, data.House.Workers do
 			perSecond += 1 / House.SECONDS_PER_ITEM[state.zones[i] or Zones.DEFAULT_ID]
 		end
-		perSecond *= BonusService:Compute(player, "afkIncome") -- ลุงเหล็ก's friendship, coffee (S5)
+		-- ลุงเหล็ก's friendship speeds up both; coffee only the time in the game.
+		offlinePerSecond = perSecond * BonusService:OfflineWorkRate(player)
+		perSecond *= BonusService:Compute(player, "afkIncome")
 	end
 	local coffee = data.Potions.workerCoffee or 0
 	player:SetAttribute(
@@ -261,6 +260,7 @@ local function publish(player: Player, data: DataService.PlayerData)
 			sleeping = not WorkerLogic.working(Clock.isNight(), coffee),
 			full = state ~= nil and state.full,
 			perSecond = perSecond,
+			offlinePerSecond = offlinePerSecond,
 			plot = houses[player] ~= nil,
 		})
 	)
@@ -685,8 +685,8 @@ local function payOffline(player: Player, data: DataService.PlayerData, state: W
 		end
 	)
 	local stored = 0
-	-- Bonuses that last (ลุงเหล็ก's friendship) speed up offline work too.
-	local rate = BonusService:Compute(player, "afkIncome")
+	-- Bonuses that last (ลุงเหล็ก's friendship) speed up offline work too; coffee doesn't.
+	local rate = BonusService:OfflineWorkRate(player)
 	for i = 1, data.House.Workers do
 		local count = WorkerLogic.offlineItems(seconds * rate, House.SECONDS_PER_ITEM[state.zones[i]])
 		stored += addFinds(player, data, state, i, count)
@@ -704,7 +704,7 @@ local function payOffline(player: Player, data: DataService.PlayerData, state: W
 end
 
 local function onLoaded(player: Player, data: DataService.PlayerData)
-	local state: Work = { progress = {}, zones = {}, piles = {}, signature = "", full = false }
+	local state: Work = { progress = {}, zones = {}, piles = {}, signature = "", full = false, awake = false }
 	work[player] = state
 	assign(player, data, state)
 	payOffline(player, data, state)
@@ -740,7 +740,12 @@ local function step(player: Player, seconds: number)
 	assign(player, data, state)
 	local changed = false
 	local wasFull = state.full
-	if WorkerLogic.working(Clock.isNight(), data.Potions.workerCoffee or 0) and data.House.Workers > 0 then
+	local awake = WorkerLogic.working(Clock.isNight(), data.Potions.workerCoffee or 0)
+	if awake ~= state.awake then -- night, morning, or coffee starting or running out at night
+		state.awake = awake
+		publish(player, data)
+	end
+	if awake and data.House.Workers > 0 then
 		local rate = BonusService:Compute(player, "afkIncome")
 		local storage, capacity = destination(data)
 		if EmpireLogic.freeSpace(storage, capacity) > 0 then
@@ -846,24 +851,15 @@ function HouseService:Start()
 
 	task.spawn(function()
 		local last = os.clock()
-		local wasNight = Clock.isNight()
 		while true do
 			task.wait(1)
 			local now = os.clock()
 			local seconds = now - last
 			last = now
-			local night = Clock.isNight()
 			for _, player in Players:GetPlayers() do
 				step(player, seconds)
-				if night ~= wasNight then
-					local data = DataService:Get(player)
-					if data then
-						publish(player, data)
-					end
-				end
 				task.spawn(updateVisuals, player)
 			end
-			wasNight = night
 		end
 	end)
 end

@@ -26,6 +26,8 @@ local DataService = require(script.Parent.DataService)
 local FriendService = require(script.Parent.FriendService)
 local PlayerEvents = require(script.Parent.Parent.PlayerEvents)
 
+local COFFEE_SOURCE = "product:workerCoffee"
+
 local owned: { [Player]: { [string]: boolean } } = {}
 local serverBoostEnds = 0 -- Workspace:GetServerTimeNow()
 
@@ -71,6 +73,12 @@ function BonusService:GetSources(player: Player): { Multipliers.Source }
 		end
 		if data.Potions.cash > 0 then
 			table.insert(sources, { id = "potion:cash", stat = "cash", kind = "mult", value = Daily.POTION_MULTIPLIER })
+		end
+		if data.Potions.workerCoffee > 0 then
+			table.insert(
+				sources,
+				{ id = COFFEE_SOURCE, stat = "afkIncome", kind = "mult", value = DevProducts.COFFEE_AFK }
+			)
 		end
 		-- Friends with ลุงเหล็ก (R3 S3): workers work faster.
 		local lek = VillagerLogic.levelIn(data.Villagers :: any, "uncleLek", Villagers.LEVEL_POINTS)
@@ -135,6 +143,18 @@ function BonusService:ComputeWith(player: Player, stat: Multipliers.Stat, extra:
 	return Multipliers.compute(sources, stat)
 end
 
+-- How fast workers work while the player is away: everything in afkIncome except coffee, which only
+-- counts while they are in the game.
+function BonusService:OfflineWorkRate(player: Player): number
+	local sources: { Multipliers.Source } = {}
+	for _, source in BonusService:GetSources(player) do
+		if source.id ~= COFFEE_SOURCE then
+			table.insert(sources, source)
+		end
+	end
+	return Multipliers.compute(sources, "afkIncome")
+end
+
 -- How many items the player's bag holds, with the bigger-bag pass.
 function BonusService:BagCapacity(player: Player): number
 	local data = DataService:Get(player)
@@ -174,7 +194,7 @@ function BonusService:Start()
 	end)
 
 	-- Potion countdown, once a second, only for players in this server. The HUD reads the
-	-- LuckPotion / CashPotion attributes (seconds left) and LuckTotal (all luck bonuses together).
+	-- LuckPotion / CashPotion / WorkerCoffee attributes (seconds left) and LuckTotal (all luck bonuses together).
 	task.spawn(function()
 		while true do
 			task.wait(1)
@@ -185,6 +205,8 @@ function BonusService:Start()
 					data.Potions.cash = math.max(data.Potions.cash - 1, 0)
 					player:SetAttribute("LuckPotion", data.Potions.luck)
 					player:SetAttribute("CashPotion", data.Potions.cash)
+					data.Potions.workerCoffee = math.max(data.Potions.workerCoffee - 1, 0)
+					player:SetAttribute("WorkerCoffee", data.Potions.workerCoffee)
 					player:SetAttribute("LuckTotal", BonusService:Compute(player, "luck"))
 					-- Dig prompts hold for DigTime / DigSpeed (PromptController).
 					player:SetAttribute("DigSpeed", BonusService:Compute(player, "digSpeed"))

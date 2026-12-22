@@ -6,6 +6,7 @@ local suites = {
 	"MultipliersTest",
 	"WeightedTableTest",
 	"ConfigTest",
+	"EmojiTest",
 	"CargoLogicTest",
 	"StealRulesTest",
 	"BuyersTest",

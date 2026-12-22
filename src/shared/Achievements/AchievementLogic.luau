@@ -20,6 +20,11 @@ export type Context = {
 	vehicleTiers: { [string]: number }, -- vehicle id -> tier
 	empireLevel: number,
 	streak: number,
+	workers: number, -- hired house workers
+	houseLevel: number, -- 0..4
+	bestFriends: number, -- villagers at the top friendship level
+	villagersTotal: number,
+	chaptersDone: number, -- story chapters finished
 }
 
 local AchievementLogic = {}
@@ -40,6 +45,15 @@ function AchievementLogic.progress(achievement: Achievement, context: Context): 
 		return context.empireLevel, achievement.target or 1
 	elseif kind == "streak" then
 		return context.streak, achievement.target or 1
+	elseif kind == "workers" then
+		return context.workers, achievement.target or 1
+	elseif kind == "house" then
+		return context.houseLevel, achievement.target or 1
+	elseif kind == "friends" then
+		local target = achievement.target or 0
+		return context.bestFriends, if target > 0 then target else context.villagersTotal
+	elseif kind == "story" then
+		return context.chaptersDone, achievement.target or 1
 	end
 	return 0, math.huge
 end

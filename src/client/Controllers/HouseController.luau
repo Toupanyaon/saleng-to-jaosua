@@ -37,6 +37,7 @@ type State = {
 	dest: string,
 	sleeping: boolean,
 	full: boolean,
+	perSecond: number,
 }
 
 local HouseController = {}
@@ -61,6 +62,11 @@ end
 local function cash(): number
 	local value = player:GetAttribute("Cash")
 	return if type(value) == "number" then value else 0
+end
+
+local function coffeeOn(): boolean
+	local seconds = player:GetAttribute("WorkerCoffee")
+	return type(seconds) == "number" and seconds > 0
 end
 
 local function unlockedZones(): { [string]: boolean }
@@ -112,6 +118,16 @@ local function renderStatus(s: State)
 		left("ที่เก็บเต็มแล้ว ลูกน้องหยุดพัก", Theme.danger)
 	elseif s.sleeping and s.workers > 0 then
 		left("💤 กลางคืน ลูกน้องนอนพัก", Theme.muted)
+	elseif s.workers > 0 then
+		left(
+			string.format(
+				"⏱️ เก็บได้ประมาณ %.1f ชิ้น/นาที",
+				s.perSecond * 60
+			)
+		)
+	end
+	if coffeeOn() then
+		left("🥤 กาแฟเย็น: เร็วขึ้น x2 และไม่นอน", Theme.goldLight)
 	end
 
 	if s.workers < s.max then
@@ -292,6 +308,15 @@ function HouseController:Start()
 	for _, name in { "HouseState", "Cash", "UnlockedZones" } do
 		player:GetAttributeChangedSignal(name):Connect(render)
 	end
+	-- WorkerCoffee changes every second: redraw only when it starts or runs out.
+	local wasOn = coffeeOn()
+	player:GetAttributeChangedSignal("WorkerCoffee"):Connect(function()
+		local on = coffeeOn()
+		if on ~= wasOn then
+			wasOn = on
+			render()
+		end
+	end)
 end
 
 return HouseController

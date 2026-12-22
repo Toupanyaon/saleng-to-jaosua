@@ -259,9 +259,9 @@ Migration v3 → v4:
 | id | ชื่อ | rarity | value | icon | category | หาได้จาก |
 |---|---|---|---|---|---|---|
 | kiteOld | ว่าวจุฬาเก่า | Rare | 280 | 🪁 | general | windBlown |
-| candyJar | ขวดโหลขนมโบราณ | Rare | 300 | 🫙 | antique | canalSide, floodDebris |
+| candyJar | ขวดโหลขนมโบราณ | Rare | 300 | 🍬 | antique | canalSide, floodDebris |
 | longtailModel | เรือหางยาวจำลอง | Epic | 2800 | 🛶 | antique | canalSide, floodDebris |
-| iceChest | ถังน้ำแข็งสังกะสีโบราณ | Rare | 340 | 🪣 | metal | restaurantBack |
+| iceChest | ถังน้ำแข็งสังกะสีโบราณ | Rare | 340 | 🛢️ | metal | restaurantBack |
 | fanMotor | มอเตอร์พัดลมทองแดง | Uncommon | 70 | ⚙️ | metal | repairBack |
 | brassBell | กระดิ่งเรือทองเหลือง | Rare | 360 | 🔔 | antique | canalSide |
 | movieTicket | ตั๋วหนังกลางแปลงเก่า | Rare | 400 | 🎟️ | general | hiddenStash |

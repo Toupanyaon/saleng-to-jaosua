@@ -505,6 +505,7 @@ function StoryService:DebugJump(player: Player, chapter: number, step: number)
 		chaseAt[player] = Workspace:GetServerTimeNow()
 	end
 	update(player)
+	PlayerStateService:Refresh(player) -- achievements
 end
 
 function StoryService:Start()

@@ -1,8 +1,10 @@
 --!strict
 local DayNight = require("../src/shared/Time/DayNight")
 local DayNightConfig = require("../src/shared/Config/DayNight")
+local DevProducts = require("../src/shared/Config/DevProducts")
 local House = require("../src/shared/Config/House")
 local LootTables = require("../src/shared/Config/LootTables")
+local Multipliers = require("../src/shared/Economy/Multipliers")
 local WeightedTable = require("../src/shared/Loot/WeightedTable")
 local WorkerLogic = require("../src/shared/House/WorkerLogic")
 local Zones = require("../src/shared/Config/Zones")
@@ -17,6 +19,15 @@ assert(House.SECONDS_PER_ITEM.temple == 32, "temple 32 s")
 assert(House.WORKER_LUCK == 0.5, "workers have half luck")
 local top = House.levels[#House.levels]
 assert(#House.WORKER_PRICES == top.rooms + House.EXTRA_ROOMS, "a price for every room, extra rooms too")
+-- R3 S5: the extra-rooms pass and worker coffee.
+assert(WorkerLogic.maxWorkers(1, true, House.EXTRA_ROOMS, #House.WORKER_PRICES) == 3, "shack + pass = 3 workers")
+assert(WorkerLogic.maxWorkers(top.rooms, true, House.EXTRA_ROOMS, #House.WORKER_PRICES) == 12, "mansion + pass = 12")
+local coffee: Multipliers.Source =
+	{ id = "product:workerCoffee", stat = "afkIncome", kind = "mult", value = DevProducts.COFFEE_AFK }
+local lek: Multipliers.Source = { id = "villager:uncleLek", stat = "afkIncome", kind = "add", value = 0.25 }
+assert(Multipliers.compute({ coffee, lek }, "afkIncome") == 2.5, "coffee doubles what friendship gives")
+assert(Multipliers.compute({ coffee, lek }, "cash") == 1, "coffee changes nothing else")
+assert(WorkerLogic.working(true, 1) and not WorkerLogic.working(true, 0), "coffee keeps workers up at night")
 for i, level in House.levels do
 	assert(level.level == i - 1, "levels in order")
 	if i > 1 then

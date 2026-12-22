@@ -10,8 +10,22 @@
 --   vehicle    owns `vehicle` or a better one
 --   empire     empire at level `target` or above
 --   streak     a login streak of `target` days
+--   workers    `target` workers hired (R3)
+--   house      worker house at level `target` or above (R3)
+--   friends    top friendship with `target` villagers (0 = every villager) (R3)
+--   story      `target` story chapters finished (R3)
 
-export type Kind = "stat" | "collection" | "zones" | "vehicle" | "empire" | "streak"
+export type Kind =
+	"stat"
+	| "collection"
+	| "zones"
+	| "vehicle"
+	| "empire"
+	| "streak"
+	| "workers"
+	| "house"
+	| "friends"
+	| "story"
 
 export type Achievement = {
 	id: string, -- saved in player data: never rename
@@ -335,6 +349,52 @@ local list: { Achievement } = {
 		kind = "stat",
 		stat = "recovered",
 		target = 1,
+	},
+	-- Round 3: night, the worker house, villagers and the story.
+	{
+		id = "night500",
+		name = "คุ้ยตอนกลางคืน 500 ครั้ง",
+		icon = "🌙",
+		kind = "stat",
+		stat = "nightDigs",
+		target = 500,
+	},
+	{
+		id = "firstWorker",
+		name = "จ้างลูกน้องคนแรก",
+		icon = "👷",
+		kind = "workers",
+		target = 1,
+	},
+	{ id = "workers10", name = "มีลูกน้อง 10 คน", icon = "👷", kind = "workers", target = 10 },
+	{ id = "mansion", name = "สร้างคฤหาสน์", icon = "🏰", kind = "house", target = 4 },
+	{
+		id = "firstBestFriend",
+		name = "สนิทขั้น 5 กับชาวบ้านคนแรก",
+		icon = "💛",
+		kind = "friends",
+		target = 1,
+	},
+	{
+		id = "allBestFriends",
+		name = "สนิทขั้น 5 กับชาวบ้านครบทุกคน",
+		icon = "💛",
+		kind = "friends",
+		target = 0,
+	},
+	{
+		id = "story3",
+		name = "จบเนื้อเรื่องบท 3",
+		icon = "📜",
+		kind = "story",
+		target = 3,
+	},
+	{
+		id = "storyAll",
+		name = "จบเนื้อเรื่องครบทุกบท",
+		icon = "🧰",
+		kind = "story",
+		target = 6,
 	},
 }
 

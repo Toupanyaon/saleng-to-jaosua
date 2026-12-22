@@ -46,4 +46,12 @@ return {
 		text = "กระสอบใส่ของได้เพิ่ม 10 ชิ้น",
 		order = 5,
 	},
+	extraRooms = { -- R3 S5: rooms = the house's + Config/House.EXTRA_ROOMS
+		id = 0,
+		name = "ห้องลูกน้องพิเศษ",
+		price = 199,
+		icon = "🛏️",
+		text = "จ้างลูกน้องได้เกินขนาดบ้าน 2 คน",
+		order = 6,
+	},
 } :: { [string]: Pass }

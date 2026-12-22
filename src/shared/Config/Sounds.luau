@@ -85,6 +85,19 @@ return {
 		-- R3 villagers: a soft blip while dialog text types, and a friendship level up.
 		talk = tune(PLUCK, 0, 0.12, { 19 }),
 		friend = tune(PLUCK, 0.09, 0.5, { 12, 16, 19, 24, 28, 31 }),
+		-- R3 house: a knock at the door and a hello for a new worker; a soft rustle and thump when a
+		-- worker empties their sack (quiet: it happens all the time).
+		hire = with(
+			{ { THUD, 7, 0, 1.2 }, { THUD, 7, 0.13, 1.2 } } :: { Note },
+			{
+				{ PLUCK, 12, 0.3, 0.45 },
+				{ PLUCK, 16, 0.38, 0.45 },
+				{ PLUCK, 19, 0.46, 0.45 },
+				{ PLUCK, 24, 0.6, 0.5 },
+			} :: { Note }
+		),
+		dump = { { RUSTLE, -2, 0, 0.7 }, { THUD, -5, 0.2, 0.5 } },
+		coffee = tune(PLUCK, 0.07, 0.45, { 12, 17, 21, 24, 29 }),
 
 		-- Horns (Config/Cosmetics ids)
 		hornTuktuk = with(buzz(-3, 0, 0.28), buzz(-3, 0.42, 0.28)),

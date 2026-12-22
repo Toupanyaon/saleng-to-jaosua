@@ -1,7 +1,7 @@
 --!strict
 -- Lifetime achievements (Config/Achievements). Other services report counters with
 -- PlayerEvents.fire("stat", player, statName, amount); everything else (collection, zones, vehicle,
--- empire, login streak) is read from player data after each refresh. A finished achievement pays
+-- empire, login streak, house, villagers, story) is read from player data after each refresh. A finished achievement pays
 -- cash by the player's vehicle, and every TITLE_EVERY of them unlocks a free title.
 -- Published as the AchievementState attribute (JSON: done ids and progress for each achievement).
 
@@ -14,6 +14,8 @@ local AchievementLogic = require(Shared.Achievements.AchievementLogic)
 local Achievements = require(Shared.Config.Achievements)
 local Items = require(Shared.Config.Items)
 local Upgrades = require(Shared.Config.Upgrades)
+local VillagerLogic = require(Shared.Villagers.VillagerLogic)
+local Villagers = require(Shared.Config.Villagers)
 local Zones = require(Shared.Config.Zones)
 
 local DataService = require(script.Parent.DataService)
@@ -44,6 +46,11 @@ for _ in Zones.byId do
 	zonesTotal += 1
 end
 
+local villagersTotal = 0
+for _ in Villagers.byId do
+	villagersTotal += 1
+end
+
 local checking: { [Player]: boolean } = {}
 
 local function contextOf(data: DataService.PlayerData): AchievementLogic.Context
@@ -61,6 +68,13 @@ local function contextOf(data: DataService.PlayerData): AchievementLogic.Context
 			zones += 1
 		end
 	end
+	local bestFriends = 0
+	for villagerId in Villagers.byId do
+		local level = VillagerLogic.levelIn(data.Villagers :: any, villagerId, Villagers.LEVEL_POINTS)
+		if level >= #Villagers.LEVEL_POINTS then
+			bestFriends += 1
+		end
+	end
 	return {
 		stats = stats,
 		collection = collection,
@@ -71,6 +85,11 @@ local function contextOf(data: DataService.PlayerData): AchievementLogic.Context
 		vehicleTiers = vehicleTiers,
 		empireLevel = data.Empire.Level,
 		streak = data.StreakCount,
+		workers = data.House.Workers,
+		houseLevel = data.House.Level,
+		bestFriends = bestFriends,
+		villagersTotal = villagersTotal,
+		chaptersDone = math.max(data.Story.Chapter - 1, 0), -- Chapter is the one in progress
 	}
 end
 

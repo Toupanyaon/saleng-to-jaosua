@@ -44,9 +44,21 @@ return {
 			text = "ทุกคนในเซิร์ฟโชค x1.5 นาน 10 นาที",
 			order = 4,
 		},
+		workerCoffee = { -- R3 S5
+			id = 0,
+			name = "กาแฟเย็นลูกน้อง",
+			price = 49,
+			icon = "🥤",
+			text = "ลูกน้องเร็วขึ้นเท่าตัวและไม่นอน 20 นาที",
+			order = 5,
+		},
 	} :: { [string]: Product },
 
 	POTION_SECONDS = 900, -- buying again adds time (the multiplier is Config/Daily's)
+
+	-- Worker coffee: counts down only while in the game, and never speeds up offline work.
+	COFFEE_SECONDS = 1200,
+	COFFEE_AFK = 2, -- afkIncome "mult"
 
 	SERVER_BOOST_LUCK = 1.5,
 	SERVER_BOOST_SECONDS = 600,

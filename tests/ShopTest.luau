@@ -65,6 +65,8 @@ for key, pass in GamePasses do
 	assert(pass.price > 0 and #pass.name > 0, key .. ": needs a name and price")
 	checkId(pass.id, key)
 end
+assert(GamePasses.extraRooms.price == 199 and DevProducts.products.workerCoffee.price == 49, "R3 S5 prices")
+assert(DevProducts.COFFEE_SECONDS == 20 * 60 and DevProducts.COFFEE_AFK == 2, "coffee: x2 for 20 minutes")
 for key, product in DevProducts.products do
 	assert(product.price > 0 and #product.name > 0, key .. ": needs a name and price")
 	checkId(product.id, key)

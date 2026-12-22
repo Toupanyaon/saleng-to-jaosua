@@ -2,6 +2,8 @@
 local AchievementLogic = require("../src/shared/Achievements/AchievementLogic")
 local Achievements = require("../src/shared/Config/Achievements")
 local Cosmetics = require("../src/shared/Config/Cosmetics")
+local House = require("../src/shared/Config/House")
+local Story = require("../src/shared/Config/Story")
 local Upgrades = require("../src/shared/Config/Upgrades")
 
 local tiers = {}
@@ -19,6 +21,11 @@ local function context(overrides: { [string]: any }?): AchievementLogic.Context
 		vehicleTiers = tiers,
 		empireLevel = 0,
 		streak = 0,
+		workers = 0,
+		houseLevel = 0,
+		bestFriends = 0,
+		villagersTotal = 5,
+		chaptersDone = 0,
 	}
 	for k, v in overrides or {} do
 		(c :: any)[k] = v
@@ -58,6 +65,25 @@ assert(AchievementLogic.isDone({ id = "z", kind = "zones" }, context({ zones = 3
 local car = { id = "c", kind = "vehicle", vehicle = "pickup" }
 assert(not AchievementLogic.isDone(car, context({ vehicleTier = tiers.motorSaleng })), "below pickup")
 assert(AchievementLogic.isDone(car, context({ vehicleTier = tiers.tenWheeler })), "better vehicles count")
+
+-- Round 3 kinds: workers, house, friends, story.
+local worker = { id = "w", kind = "workers", target = 10 }
+assert(not AchievementLogic.isDone(worker, context({ workers = 9 })), "9 of 10 workers")
+assert(AchievementLogic.isDone(worker, context({ workers = 12 })), "extra rooms count too")
+assert(AchievementLogic.isDone({ id = "h", kind = "house", target = 4 }, context({ houseLevel = 4 })), "mansion")
+local everyone = { id = "f", kind = "friends", target = 0 }
+local fv, ft = AchievementLogic.progress(everyone, context({ bestFriends = 2 }))
+assert(fv == 2 and ft == 5, "target 0 = every villager")
+assert(AchievementLogic.isDone({ id = "f1", kind = "friends", target = 1 }, context({ bestFriends = 1 })), "one friend")
+assert(
+	not AchievementLogic.isDone({ id = "s", kind = "story", target = 3 }, context({ chaptersDone = 2 })),
+	"chapter 3"
+)
+-- The real list: nothing new is done for a new player, and every new goal can be reached.
+assert(#AchievementLogic.newlyDone(Achievements.list, context(), {}) == 0, "a new player has nothing done")
+assert(Achievements.byId.workers10.target :: number <= House.levels[#House.levels].rooms, "10 workers without Robux")
+assert(Achievements.byId.mansion.target == House.levels[#House.levels].level, "the mansion is the top house")
+assert(Achievements.byId.storyAll.target == #Story.chapters, "every chapter")
 
 -- Only new ones, in list order.
 local list = { dig, book, { id = "e", kind = "empire", target = 1 } }

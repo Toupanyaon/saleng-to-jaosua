@@ -13,6 +13,8 @@
 --   game.Players:GetPlayers()[1]:SetAttribute("DebugVillager", "auntSri:15")   (or "auntSri:clear")
 --   game.Players:GetPlayers()[1]:SetAttribute("DebugStory", "3:2")   -- chapter 3, step 2
 --   game.Players:GetPlayers()[1]:SetAttribute("DebugEmpire", 5)   -- empire level (no cost)
+--   game.Players:GetPlayers()[1]:SetAttribute("DebugPotion", "workerCoffee:5")   -- seconds left
+--   game.Players:GetPlayers()[1]:SetAttribute("DebugStat", "nightDigs:499")   -- lifetime counter
 -- Live servers never listen to these.
 
 local HttpService = game:GetService("HttpService")
@@ -156,6 +158,26 @@ local function watch(player: Player)
 		local chapter, step = string.match(type(raw) == "string" and raw or "", "^(%d+):(%d+)$")
 		if chapter then
 			StoryService:DebugJump(player, tonumber(chapter) :: number, tonumber(step) :: number)
+		end
+	end)
+	player:GetAttributeChangedSignal("DebugPotion"):Connect(function()
+		local raw = player:GetAttribute("DebugPotion")
+		local data = DataService:Get(player) :: any
+		player:SetAttribute("DebugPotion", nil)
+		local id, seconds = string.match(type(raw) == "string" and raw or "", "^(%w+):(%d+)$")
+		if id and data and data.Potions[id] then
+			data.Potions[id] = tonumber(seconds)
+			PlayerStateService:Refresh(player)
+		end
+	end)
+	player:GetAttributeChangedSignal("DebugStat"):Connect(function()
+		local raw = player:GetAttribute("DebugStat")
+		local data = DataService:Get(player)
+		player:SetAttribute("DebugStat", nil)
+		local id, value = string.match(type(raw) == "string" and raw or "", "^(%w+):(%d+)$")
+		if id and data then
+			data.Stats[id] = tonumber(value) :: number
+			PlayerStateService:Refresh(player)
 		end
 	end)
 	player:GetAttributeChangedSignal("DebugClearBag"):Connect(function()

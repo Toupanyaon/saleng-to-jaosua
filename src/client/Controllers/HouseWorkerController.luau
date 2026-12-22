@@ -13,9 +13,11 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local House = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("House"))
+local Sfx = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Sfx"))
 
 local SPEED = House.WALK_SPEED
 local DIG_TIME = House.DIG_SECONDS * House.DIGS_PER_TRIP
+local HEAR_DISTANCE = 60 -- studs: the sack being emptied is a small sound
 local VIEW_DISTANCE = 300 -- studs: farther workers are left where they are
 local SKIN = Color3.fromRGB(225, 175, 130)
 local STRAW = Color3.fromRGB(230, 200, 120)
@@ -33,6 +35,7 @@ type Walker = {
 	along: { number }, -- distance from the door to each route point
 	length: number,
 	lastDig: number,
+	phase: string,
 }
 
 local HouseWorkerController = {}
@@ -184,7 +187,7 @@ local function update(walker: Walker, now: number, eye: Vector3)
 		sign, phase, into = -1, if distance > 0 then "home" else "sleep", now - sleepStart
 	else
 		distance, sign, phase, into = cycleAt(walker, math.max(now - start, 0))
-		carrying = phase == "back" or phase == "dump"
+		carrying = phase == "back" or (phase == "dump" and into < House.DUMP_SECONDS / 2)
 	end
 
 	local position, direction = along(walker, distance)
@@ -204,6 +207,13 @@ local function update(walker: Walker, now: number, eye: Vector3)
 		end
 		local pile = config:GetAttribute("Pile")
 		facing = if typeof(pile) == "Vector3" then flat(pile - position) else flat(direction)
+	elseif phase == "dump" then
+		-- Tip the sack out at the door, with a soft thump for whoever stands near.
+		tilt = math.sin(math.min(into / House.DUMP_SECONDS, 1) * math.pi) * math.rad(35)
+		if walker.phase == "back" and (position - eye).Magnitude <= HEAR_DISTANCE then
+			Sfx.play("dump", walker.sack)
+			walker.dust:Emit(10)
+		end
 	elseif phase == "sleep" then
 		position = (walker.route[1] :: Vector3) + Vector3.new((slot - 2) * 2.6, 0, 0)
 		facing = flat(walker.route[2] - walker.route[1])
@@ -211,6 +221,7 @@ local function update(walker: Walker, now: number, eye: Vector3)
 	if phase ~= "dig" then
 		walker.lastDig = -1
 	end
+	walker.phase = phase
 	walker.sack.Transparency = if carrying then 0 else 1
 	walker.zzz.Enabled = phase == "sleep"
 	walker.tag.Enabled = phase ~= "sleep" -- three sleepers side by side: just the 💤
@@ -246,9 +257,11 @@ local function add(config: Instance)
 		along = marks,
 		length = marks[#route],
 		lastDig = -1,
+		phase = "",
 	}
 	model:PivotTo(CFrame.new(route[1]))
 	model.Parent = Workspace
+	dust:Emit(16) -- a puff at the door: a worker just moved in, or set off for another pile
 end
 
 local function remove(config: Instance)

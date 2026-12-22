@@ -45,7 +45,7 @@ add("oldSafe", "ตู้เซฟเก่า", "Legendary", 0, "🔐") -- open
 -- Safe contents
 add("emptyPaper", "กระดาษเปล่า", "Common", 1, "📄")
 add("oldBanknotes", "ธนบัตรเก่า", "Epic", 5000, "💵")
-add("goldBar", "ทองคำแท่ง", "Legendary", 50000, "🪙")
+add("goldBar", "ทองคำแท่ง", "Legendary", 50000, "🥇")
 -- Night market zone
 add("plasticStool", "เก้าอี้พลาสติกแตก", "Common", 6, "🪑")
 add("aluminumPot", "หม้ออะลูมิเนียมบุบ", "Uncommon", 45, "🍲")
@@ -55,7 +55,7 @@ add("brassNoodlePot", "หม้อก๋วยเตี๋ยวทองเห
 add("jukebox", "ตู้เพลงหยอดเหรียญโบราณ", "Legendary", 20000, "🎶")
 -- Temple district zone
 add("oldTiffin", "ปิ่นโตสังกะสี", "Common", 8, "🥡")
-add("woodenWindow", "บานหน้าต่างไม้เก่า", "Uncommon", 55, "🪟")
+add("woodenWindow", "บานหน้าต่างไม้เก่า", "Uncommon", 55, "🚪")
 add("brassLamp", "ตะเกียงทองเหลือง", "Rare", 300, "🪔")
 add("foodCabinet", "ตู้กับข้าวโบราณ", "Rare", 350, "🗄️")
 add("teakChest", "หีบไม้สักโบราณ", "Epic", 2500, "🧰")

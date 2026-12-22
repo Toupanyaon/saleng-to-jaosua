@@ -36,6 +36,7 @@ local POLICY_RETRY_SECONDS = 15
 type Data = DataService.PlayerData
 type Handler = {
 	can: ((Player, Data) -> boolean)?, -- nil = always
+	locked: string?, -- what to tell the player when `can` says no
 	-- Changes player data. Must not yield. Returns what to show once it is done.
 	grant: (Player, Data) -> (() -> ())?,
 }
@@ -78,6 +79,19 @@ local handlers: { [string]: Handler } = {
 			data.Potions.cash += DevProducts.POTION_SECONDS
 			return function()
 				thank(player, DevProducts.products.cashPotion.name)
+			end
+		end,
+	},
+	workerCoffee = {
+		-- Useless without a worker. Workers are never lost, so a paid receipt can't get stuck here.
+		can = function(_, data)
+			return data.House.Workers > 0
+		end,
+		locked = "🥤 ต้องจ้างลูกน้องก่อน",
+		grant = function(player, data)
+			data.Potions.workerCoffee += DevProducts.COFFEE_SECONDS
+			return function()
+				thank(player, DevProducts.products.workerCoffee.name)
 			end
 		end,
 	},
@@ -275,7 +289,10 @@ local function onBuy(player: Player, key: unknown)
 		return
 	end
 	if handler and handler.can and not handler.can(player, data) then
-		Net.Notify:FireClient(player, "🔒 ยังซื้อชิ้นนี้ไม่ได้")
+		Net.Notify:FireClient(
+			player,
+			handler.locked or "🔒 ยังซื้อชิ้นนี้ไม่ได้"
+		)
 		return
 	end
 

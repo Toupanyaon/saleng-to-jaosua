@@ -294,7 +294,7 @@ local function refreshBoosts()
 	local parts = {}
 	-- Total luck (tool, potion, pass, server boost together), then what is running out.
 	local total = attr("LuckTotal", 1)
-	local luck, cash = attr("LuckPotion", 0), attr("CashPotion", 0)
+	local luck, cash, coffee = attr("LuckPotion", 0), attr("CashPotion", 0), attr("WorkerCoffee", 0)
 	if total > 1 then
 		table.insert(parts, "🍀 โชค x" .. string.gsub(string.format("%.2f", total), "%.?0+$", ""))
 	end
@@ -303,6 +303,9 @@ local function refreshBoosts()
 	end
 	if cash > 0 then
 		table.insert(parts, "💸 x2 " .. clock(cash))
+	end
+	if coffee > 0 then
+		table.insert(parts, "🥤 " .. clock(coffee))
 	end
 	local boostEnds = Workspace:GetAttribute("ServerBoostEndsAt")
 	local boost = if type(boostEnds) == "number" then boostEnds - Workspace:GetServerTimeNow() else 0
@@ -491,7 +494,7 @@ end
 function HudController:Start()
 	refresh()
 	player.AttributeChanged:Connect(function(name)
-		if name == "LuckPotion" or name == "CashPotion" or name == "LuckTotal" then
+		if name == "LuckPotion" or name == "CashPotion" or name == "WorkerCoffee" or name == "LuckTotal" then
 			refreshBoosts()
 		else
 			refresh()

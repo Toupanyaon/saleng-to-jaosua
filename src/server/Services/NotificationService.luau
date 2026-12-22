@@ -58,13 +58,13 @@ local function plan(player: Player): { [string]: { at: number, param: string? } 
 	-- Worker finds fill the house, or the empire's warehouse once it has one (HouseService).
 	local house = decode(player, "HouseState")
 	local empire = decode(player, "EmpireState")
-	if enabled("storageFull") and house and house.workers > 0 and house.perSecond > 0 then
+	if enabled("storageFull") and house and house.workers > 0 and house.offlinePerSecond > 0 then
 		local space = if house.dest == "empire" and empire
 			then Empire.level(empire.level).storage - empire.stored
 			else house.capacity - house.stored
 		-- Offline, workers work at half rate and only by day.
 		local dayShare = DayNightConfig.DAY_SECONDS / DayNightConfig.CYCLE
-		local seconds = space / (house.perSecond * House.OFFLINE_RATE * dayShare)
+		local seconds = space / (house.offlinePerSecond * House.OFFLINE_RATE * dayShare)
 		-- Workers stop after the offline limit, so past it storage never fills up.
 		if space > 0 and seconds <= House.OFFLINE_CAP_SECONDS then
 			result.storageFull = { at = now + seconds }

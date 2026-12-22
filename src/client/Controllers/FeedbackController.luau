@@ -127,6 +127,15 @@ local function dailyClaimed(): boolean?
 	return if ok and type(state) == "table" then state.canClaim == false else nil
 end
 
+local function houseWorkers(): number?
+	local raw = player:GetAttribute("HouseState")
+	if type(raw) ~= "string" then
+		return nil
+	end
+	local ok, state = pcall(HttpService.JSONDecode, HttpService, raw)
+	return if ok and type(state) == "table" then state.workers else nil
+end
+
 function FeedbackController:Start()
 	local playerGui = player:WaitForChild("PlayerGui")
 	playerGui.DescendantAdded:Connect(watchButton)
@@ -161,6 +170,23 @@ function FeedbackController:Start()
 			Sfx.play("unlock")
 			sparkle(Theme.gold, 45)
 			task.delay(0.35, Sfx.play, "achievement")
+		end
+	end)
+
+	-- R3 S5: a new worker, and coffee for all of them (the attribute only ever falls by itself).
+	local workers = houseWorkers()
+	player:GetAttributeChangedSignal("HouseState"):Connect(function()
+		local now = houseWorkers()
+		if workers and now and now > workers then
+			Sfx.play("hire")
+			sparkle(Theme.goldLight, 30)
+		end
+		workers = now
+	end)
+	onNumber("WorkerCoffee", function(old, new)
+		if new > old then
+			Sfx.play("coffee")
+			sparkle(Theme.gold, 40)
 		end
 	end)
 

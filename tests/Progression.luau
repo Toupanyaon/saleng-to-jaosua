@@ -145,7 +145,7 @@ function Progression.simulate(maxHours: number, overrides: Overrides?): { Event 
 		table.insert(events, { name = name, hours = t / 3600 })
 	end
 	-- Achievements the simulation can time (the rest depend on luck, friends or days played).
-	local stats = { digs = 0, earned = 0, sales = 0, rares = 0, epics = 0, legendaries = 0 }
+	local stats = { nightDigs = 0, digs = 0, earned = 0, sales = 0, rares = 0, epics = 0, legendaries = 0 }
 	local done: { [string]: boolean } = {}
 	local vehicleTiers = {}
 	for i, v in Upgrades.vehicles do
@@ -170,6 +170,11 @@ function Progression.simulate(maxHours: number, overrides: Overrides?): { Event 
 			vehicleTiers = vehicleTiers,
 			empireLevel = level,
 			streak = 0,
+			workers = workers,
+			houseLevel = house,
+			bestFriends = 0, -- requests and the story aren't simulated
+			villagersTotal = math.huge,
+			chaptersDone = 0,
 		}
 		for _, achievement in AchievementLogic.newlyDone(Achievements.list, context, done) do
 			done[achievement.id] = true
@@ -332,6 +337,7 @@ function Progression.simulate(maxHours: number, overrides: Overrides?): { Event 
 		cash += earned
 		local rare, epic, legendary = findChances(bestEntries, luck)
 		stats.digs += items
+		stats.nightDigs += items * nightDigShare
 		stats.earned += earned
 		stats.sales += 1
 		stats.rares += items * rare
